@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: dim_country
+    description: Country dimension (36 tracked nations including Israel) with bilingual names and population.
+    columns:
+      - name: country_code
+        tests: [not_null, unique]
+      - name: population_2024
+        tests: [not_null]
+
+  - name: dim_date
+    description: Calendar date dimension spanning 2026–2028 with Israel and global weekend indicators.
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+
+  - name: dim_time_control
+    description: Conformed dimension for Rapid, Blitz, and Bullet chess time controls.
+    columns:
+      - name: time_control
+        tests: [not_null, unique]
+
+  - name: fct_player_rating_snapshots
+    description: Incremental Delta MERGE fact table of valid sampled player rating snapshots.
+    columns:
+      - name: rating_snapshot_sk
+        tests: [not_null, unique]
+      - name: country_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_code
+      - name: time_control
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_time_control')
+                field: time_control
+      - name: rating
+        tests: [not_null]
+
+  - name: fct_country_game_activity
+    description: Incremental Delta MERGE fact table of unbiased 30-day rolling country game activity.
+    columns:
+      - name: activity_snapshot_sk
+        tests: [not_null, unique]
+      - name: country_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_code
+      - name: sampled_games_per_player_per_day
+        tests: [not_null]

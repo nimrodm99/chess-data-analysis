@@ -1,0 +1,23 @@
+[sqlfluff]
+templater = jinja
+dialect = databricks
+max_line_length = 135
+exclude_rules = LT02, LT05, ST01, ST06, ST07, RF02, RF04, AM04
+
+[sqlfluff:indentation]
+indent_unit = space
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+load_macros_from_path = macros
+library_path = scripts/sqlfluff_libs

@@ -1,0 +1,8 @@
+version: 2
+
+snapshots:
+  - name: snap_countries
+    description: SCD Type 2 snapshot tracking country population updates and metadata changes over time.
+    columns:
+      - name: country_code
+        tests: [not_null]

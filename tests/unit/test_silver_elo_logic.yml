@@ -1,0 +1,67 @@
+unit_tests:
+  - name: test_silver_elo_bucketing_and_cleansing
+    description: Verifies Elo bucketing, outlier tagging, and win-rate calculation in int_player_ratings_cleansed.
+    model: int_player_ratings_cleansed
+    given:
+      - input: ref('stg_chess__player_ratings')
+        rows:
+          - snapshot_date: '2026-12-30'
+            country_code: 'IL'
+            username: 'alice_chess'
+            rapid_rating: 1450
+            rapid_best_rating: 1510
+            rapid_best_game_url: 'https://www.chess.com/game/live/1'
+            rapid_wins: 60
+            rapid_losses: 30
+            rapid_draws: 10
+            rapid_last_date_epoch: 1798500000
+            blitz_rating: 50
+            blitz_best_rating: null
+            blitz_best_game_url: null
+            blitz_wins: 0
+            blitz_losses: 0
+            blitz_draws: 0
+            blitz_last_date_epoch: null
+            bullet_rating: null
+            bullet_best_rating: null
+            bullet_best_game_url: null
+            bullet_wins: 0
+            bullet_losses: 0
+            bullet_draws: 0
+            bullet_last_date_epoch: null
+            ingested_at: '2026-12-30 04:00:00'
+    expect:
+      rows:
+        - snapshot_date: '2026-12-30'
+          country_code: 'IL'
+          username: 'alice_chess'
+          time_control: 'rapid'
+          rating: 1450
+          total_games: 100
+          win_rate_pct: 60.0
+          outlier_reason: 'ok'
+          is_valid_rating: true
+          elo_bucket: '1400-1599'
+          elo_bucket_order: 5
+        - snapshot_date: '2026-12-30'
+          country_code: 'IL'
+          username: 'alice_chess'
+          time_control: 'blitz'
+          rating: 50
+          total_games: 0
+          win_rate_pct: null
+          outlier_reason: 'implausible_rating'
+          is_valid_rating: false
+          elo_bucket: '<800'
+          elo_bucket_order: 1
+        - snapshot_date: '2026-12-30'
+          country_code: 'IL'
+          username: 'alice_chess'
+          time_control: 'bullet'
+          rating: null
+          total_games: 0
+          win_rate_pct: null
+          outlier_reason: 'unrated_in_time_control'
+          is_valid_rating: false
+          elo_bucket: null
+          elo_bucket_order: null

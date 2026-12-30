@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_chess__country_player_lists
+    description: Typed staging view over daily country player-list counts from Chess.com API.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('seed_countries')
+                field: country_code
+      - name: api_listed_players
+        tests: [not_null]
+      - name: is_capped_10k
+        tests: [not_null]
+
+  - name: stg_chess__player_ratings
+    description: Typed staging view over daily sampled player rating records (Rapid/Blitz/Bullet).
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: username
+        tests: [not_null]
+
+  - name: stg_chess__player_games_activity
+    description: Typed staging view over unbiased 30-day rolling game counts per sampled player.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: username
+        tests: [not_null]
+      - name: games_30d_total
+        tests: [not_null]
+
+  - name: stg_chess__player_recent_games
+    description: Typed staging view over sampled recent games fetched from Chess.com monthly archives.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: game_url
+        tests: [not_null]
+      - name: time_class
+        tests: [not_null]

@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: mart_country_summary
+    description: >-
+      Primary analytical mart summarizing sampled ratings, 10k-capped API player list counts,
+      population penetration, and unbiased games/day per (snapshot_date, country_code, time_control).
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: time_control
+        tests: [not_null]
+      - name: mean_rating
+        tests: [not_null]
+      - name: median_rating
+        tests: [not_null]
+
+  - name: mart_country_elo_distribution
+    description: Complete 9-bucket Elo histogram distribution per (snapshot_date, country_code, time_control).
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: elo_bucket
+        tests: [not_null]
+      - name: player_pct
+        tests: [not_null]
+
+  - name: mart_country_top_players
+    description: Top 20 strongest sampled players per (snapshot_date, country_code, time_control) with Chess.com archive links.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: rank_in_country
+        tests: [not_null]
+      - name: username
+        tests: [not_null]
+      - name: recent_games_url
+        tests: [not_null]
+
+  - name: mart_daily_trends
+    description: Daily global longitudinal rollup tracking rating and activity shifts across snapshots.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: time_control
+        tests: [not_null]
+      - name: weighted_global_mean_rating
+        tests: [not_null]

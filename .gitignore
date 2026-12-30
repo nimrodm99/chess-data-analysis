@@ -1,0 +1,29 @@
+# Secrets and local credentials (NEVER commit)
+.env
+.env.*
+!.env.example
+profiles.yml
+.user.yml
+
+# Python virtual environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# dbt artifacts
+target/
+dbt_packages/
+logs/
+
+# Raw downloaded snapshots (compressed daily caches kept locally only)
+data/raw/
+docs/dashboard/data/*.tmp
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

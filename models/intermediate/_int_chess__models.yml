@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: int_player_ratings_cleansed
+    description: >-
+      Deduplicated and unpivoted Silver player ratings at (snapshot_date, country_code, username, time_control)
+      grain, tagged with outlier_reason, validity flag, Elo bucket, and 90-day activity indicator.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: username
+        tests: [not_null]
+      - name: time_control
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['rapid', 'blitz', 'bullet']
+      - name: outlier_reason
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['ok', 'unrated_in_time_control', 'implausible_rating']
+
+  - name: int_country_games_activity
+    description: >-
+      Unbiased rolling 30-day games/day aggregation per (snapshot_date, country_code, time_control),
+      explicitly keeping 0-game sampled players in the denominator.
+    columns:
+      - name: snapshot_date
+        tests: [not_null]
+      - name: country_code
+        tests: [not_null]
+      - name: time_control
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['rapid', 'blitz', 'bullet', 'all']
+      - name: sampled_games_per_player_per_day
+        tests: [not_null]

@@ -1,0 +1,26 @@
+{
+  "datasets": [
+    {
+      "name": "country_leaderboard",
+      "displayName": "Country Leaderboard",
+      "query": "SELECT snapshot_date, country_code, country_name_en, time_control, api_listed_players, is_country_list_capped, listed_players_pct_population, sampled_players_total, rated_players_count, mean_rating, median_rating, p25_rating, p75_rating, sampled_games_per_player_per_day FROM workspace.chess_com_dev.mart_country_summary WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM workspace.chess_com_dev.mart_country_summary) ORDER BY time_control, mean_rating DESC"
+    },
+    {
+      "name": "elo_distribution",
+      "displayName": "Elo Distribution",
+      "query": "SELECT country_code, time_control, bucket_order, elo_bucket, player_count, player_pct FROM workspace.chess_com_dev.mart_country_elo_distribution WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM workspace.chess_com_dev.mart_country_elo_distribution) ORDER BY country_code, time_control, bucket_order"
+    },
+    {
+      "name": "top_players",
+      "displayName": "Top 20 Sampled Players",
+      "query": "SELECT country_code, time_control, rank_in_country, username, rating, best_rating, total_games, win_rate_pct, recent_games_url FROM workspace.chess_com_dev.mart_country_top_players WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM workspace.chess_com_dev.mart_country_top_players) ORDER BY country_code, time_control, rank_in_country"
+    }
+  ],
+  "pages": [
+    {
+      "name": "global_overview",
+      "displayName": "Chess.com Country Overview",
+      "layout": []
+    }
+  ]
+}

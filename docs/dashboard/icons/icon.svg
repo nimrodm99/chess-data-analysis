@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#0b0c0f"/>
+  <rect x="4" y="4" width="56" height="56" rx="10" fill="none" stroke="#d4af37" stroke-width="2" opacity="0.65"/>
+  <!-- subtle checkerboard corner motif -->
+  <rect x="8" y="8" width="8" height="8" fill="#1c1f27"/>
+  <rect x="16" y="16" width="8" height="8" fill="#1c1f27"/>
+  <rect x="48" y="48" width="8" height="8" fill="#1c1f27"/>
+  <rect x="40" y="40" width="8" height="8" fill="#1c1f27"/>
+  <!-- Staunton King silhouette in Tournament Gold -->
+  <g fill="#d4af37">
+    <rect x="30" y="10" width="4" height="10" rx="1"/>
+    <rect x="27" y="13" width="10" height="3.5" rx="1"/>
+    <path d="M22 28c0-6 4.5-9.5 10-9.5S42 22 42 28c0 3.5-2 6-3.5 8.5l1.5 10.5H24l1.5-10.5C24 34 22 31.5 22 28z"/>
+    <rect x="20" y="47" width="24" height="4" rx="2"/>
+    <rect x="17" y="51" width="30" height="4.5" rx="2"/>
+  </g>
+</svg>

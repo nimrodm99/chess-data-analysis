@@ -1,0 +1,21 @@
+# Uses environment variables from .env (loaded locally or in GitHub Actions)
+# Never hardcode tokens or hostnames in this file.
+chess_com_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'workspace') }}"
+      schema: "{{ env_var('DATABRICKS_SCHEMA', 'chess_com_dev') }}"
+      host: "{{ env_var('DATABRICKS_HOST') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN') }}"
+      threads: 2
+    ci:
+      type: databricks
+      catalog: workspace
+      schema: chess_com_ci
+      host: dummy.cloud.databricks.com
+      http_path: /sql/1.0/warehouses/0000000000000000
+      token: ci_offline_placeholder_token
+      threads: 2

@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0c0f" />
+  <meta name="description" content="Global Chess.com country analytics dashboard powered by Databricks Delta, dbt, and daily public API snapshots." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <title>Chess.com Data Analysis — Global Country Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="data/world_geo.js"></script>
+  <script src="data/chess_marts.js"></script>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #0b0c0f;
+      --bg-glow: #18140d;
+      --surface: #13151b;
+      --surface-alt: #1a1d25;
+      --surface-hover: #222631;
+      --sq-dark: #1c1f27;
+      --sq-light: #272b35;
+      --border: #2b303d;
+      --border-strong: rgba(212, 175, 55, 0.42);
+      --text: #f5f2ea;
+      --text-soft: #d6d0c4;
+      --muted: #989ca8;
+      --accent: #d4af37;
+      --accent-hover: #e5c353;
+      --accent-dim: rgba(212, 175, 55, 0.14);
+      --accent-border: rgba(212, 175, 55, 0.36);
+      --accent-ink: #0b0c0f;
+      --piece-fill: #f5f2ea;
+      --map-empty: #1e212a;
+      --map-border: #0e1015;
+      --good: #6ee7b7;
+      --warn-bg: rgba(212, 175, 55, 0.11);
+      --warn-text: #f3d778;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --chart-grid: rgba(255, 255, 255, 0.08);
+      --chart-axis: #989ca8;
+      --table-stripe: rgba(255, 255, 255, 0.02);
+      --map-ramp-0: #2b2e38;
+      --map-ramp-1: #5a4a21;
+      --map-ramp-2: #8c6f22;
+      --map-ramp-3: #b89128;
+      --map-ramp-4: #d4af37;
+      --map-ramp-5: #f5e29f;
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f3ec;
+      --bg-glow: #ede6d6;
+      --surface: #ffffff;
+      --surface-alt: #f3efe4;
+      --surface-hover: #eae3d2;
+      --sq-dark: #dfd6c3;
+      --sq-light: #f2ece0;
+      --border: #ddd5c3;
+      --border-strong: rgba(176, 138, 30, 0.55);
+      --text: #14161c;
+      --text-soft: #2e323d;
+      --muted: #626673;
+      --accent: #b08a1e;
+      --accent-hover: #947214;
+      --accent-dim: rgba(176, 138, 30, 0.12);
+      --accent-border: rgba(176, 138, 30, 0.38);
+      --accent-ink: #ffffff;
+      --piece-fill: #14161c;
+      --map-empty: #e4ded0;
+      --map-border: #f6f3ec;
+      --good: #047857;
+      --warn-bg: rgba(176, 138, 30, 0.12);
+      --warn-text: #7c5c0c;
+      --shadow: 0 10px 28px rgba(20, 22, 28, 0.08);
+      --chart-grid: rgba(20, 22, 28, 0.08);
+      --chart-axis: #525663;
+      --table-stripe: rgba(20, 22, 28, 0.025);
+      --map-ramp-0: #e7e1d2;
+      --map-ramp-1: #dec98a;
+      --map-ramp-2: #c9a642;
+      --map-ramp-3: #b08a1e;
+      --map-ramp-4: #7e5f0d;
+      --map-ramp-5: #433207;
+    }
+
+    tbody tr.offline-row { opacity: 0.62; cursor: default; }
+    .err-badge {
+      display: inline-block;
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(248, 113, 113, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      margin-inline-start: 5px;
+    }
+    [data-theme="light"] .err-badge { color: #b91c1c; background: rgba(185, 28, 28, 0.09); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body {
+      background:
+        radial-gradient(circle at top center, var(--bg-glow) 0%, var(--bg) 52%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Heebo', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Subtle repeating chessboard ribbon motif */
+    .board-ribbon {
+      height: 8px;
+      width: 100%;
+      background-image:
+        linear-gradient(45deg, var(--sq-dark) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--sq-dark) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--sq-dark) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--sq-dark) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: var(--sq-light);
+      border-bottom: 1px solid var(--border);
+    }
+    .board-ribbon.gold-edge {
+      border-top: 1px solid var(--accent-border);
+      border-bottom: 1px solid var(--accent-border);
+      height: 6px;
+      margin: 22px 0;
+      border-radius: 3px;
+      opacity: 0.72;
+    }
+
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px 22px 44px;
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+      padding-bottom: max(40px, env(safe-area-inset-bottom));
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .brand-text {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .brand-emblem {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background:
+        conic-gradient(var(--sq-dark) 90deg, var(--sq-light) 90deg 180deg, var(--sq-dark) 180deg 270deg, var(--sq-light) 270deg);
+      border: 1px solid var(--accent-border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+    }
+    .brand-emblem svg { width: 32px; height: 32px; fill: var(--accent); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45)); }
+    .brand-text h1 {
+      font-family: 'Cinzel', 'Heebo', serif;
+      font-size: clamp(1.32rem, 2.4vw, 1.9rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+    html[dir="rtl"] .brand-text h1 {
+      font-family: 'Heebo', 'Inter', sans-serif;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+    .brand-text p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 3px;
+    }
+    .header-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 9px;
+    }
+    html[dir="rtl"] .header-meta { align-items: flex-start; }
+    .pill-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .meta-pill.neutral {
+      background: var(--surface-alt);
+      border-color: var(--border);
+      color: var(--text-soft);
+    }
+    .utility-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .util-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .util-btn:hover { border-color: var(--accent); background: var(--surface-alt); }
+    .util-btn:active { transform: scale(0.98); }
+    .util-btn.gold {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    .util-btn.gold:hover { background: var(--accent-hover); }
+
+    /* Sample limitation banner */
+    .caveat-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--warn-bg);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 0.84rem;
+      color: var(--warn-text);
+    }
+    .caveat-strip a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      border-bottom: 1px dashed var(--accent);
+      white-space: nowrap;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .seg-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .seg-btn svg { width: 15px; height: 15px; fill: currentColor; flex-shrink: 0; }
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .kpi-card:hover { border-color: var(--accent-border); transform: translateY(-1px); }
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      inset-inline-end: -6px;
+      bottom: -6px;
+      width: 28px;
+      height: 28px;
+      background-image:
+        linear-gradient(45deg, var(--sq-dark) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--sq-dark) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--sq-dark) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--sq-dark) 75%);
+      background-size: 14px 14px;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+    .kpi-card.highlight { border-color: var(--accent-border); }
+    .kpi-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .kpi-label svg { width: 14px; height: 14px; fill: var(--accent); flex-shrink: 0; }
+    .kpi-value {
+      font-size: clamp(1.32rem, 2.2vw, 1.7rem);
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .kpi-card.highlight .kpi-value { color: var(--accent); }
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Section Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .card-title svg {
+      width: 22px;
+      height: 22px;
+      fill: var(--accent);
+      flex-shrink: 0;
+    }
+    .card-title h2 {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-sub {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 2px;
+    }
+
+    /* Main Map & Leaderboard layout */
+    .main-stack {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .map-container {
+      width: 100%;
+      height: 440px;
+      min-height: 280px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    .selected-country-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent-border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .sc-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .sc-flag { font-size: 2rem; line-height: 1; }
+    .sc-name { font-size: 1.25rem; font-weight: 800; color: var(--text); }
+    .sc-meta { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .sc-stats { display: flex; gap: 18px; flex-wrap: wrap; }
+    .sc-stat-val { font-size: 1.05rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .sc-stat-lbl { font-size: 0.72rem; color: var(--muted); }
+
+    /* Two-column deep dive */
+    .deep-dive-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .chart-box {
+      width: 100%;
+      height: 360px;
+      min-height: 260px;
+    }
+    .trend-chart-box {
+      width: 100%;
+      height: 240px;
+      min-height: 200px;
+    }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-soft);
+      cursor: pointer;
+      user-select: none;
+    }
+    .inline-check input { accent-color: var(--accent); cursor: pointer; }
+
+    /* Tables */
+    .table-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      min-width: 210px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .table-wrap.tall { max-height: 410px; overflow-y: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      min-width: 620px;
+    }
+    table.top20 { min-width: 520px; }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 10px 11px;
+      text-align: start;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--accent); }
+    thead th.num, tbody td.num { text-align: end; font-variant-numeric: tabular-nums; }
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody tr.selected-row {
+      background: var(--accent-dim);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    html[dir="rtl"] tbody tr.selected-row {
+      box-shadow: inset -3px 0 0 var(--accent);
+    }
+    tbody td {
+      padding: 9px 11px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .country-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .cap-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--accent-border);
+      margin-inline-start: 5px;
+      vertical-align: middle;
+    }
+    .il-badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-inline-start: 4px;
+    }
+    [data-theme="light"] .il-badge { color: #0369a1; background: rgba(3, 105, 161, 0.1); }
+    .ext-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ext-link:hover { text-decoration: underline; color: var(--accent-hover); }
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+    .rank-pill.top1 { background: #d4af37; color: #0b0c0f; }
+    .rank-pill.top2 { background: #cbd5e1; color: #0f172a; }
+    .rank-pill.top3 { background: #b4692c; color: #fff; }
+    .sort-arrow { margin-inline-start: 4px; color: var(--accent); font-size: 0.7rem; }
+
+    /* Methodology grid */
+    .limits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .limit-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .limit-item h3 {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .limit-item p {
+      font-size: 0.82rem;
+      color: var(--text-soft);
+      line-height: 1.55;
+    }
+
+    footer {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* Responsive breakpoints (tablet, mobile portrait & landscape) */
+    @media (max-width: 1120px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .deep-dive-grid { grid-template-columns: 1fr; }
+      .limits-grid { grid-template-columns: 1fr; }
+    }
+    .control-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-inline-end: 4px;
+    }
+    .ltr-num {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+    @media (max-width: 720px) {
+      .container { padding: 12px 10px 30px; width: 100%; max-width: 100vw; overflow-x: hidden; }
+      header, .caveat-strip, .controls, .kpi-grid, .card, .selected-country-banner { max-width: 100%; min-width: 0; }
+      .caveat-strip { word-break: break-word; }
+      .brand-text p { font-size: 0.82rem; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .kpi-card { padding: 11px 12px; min-width: 0; }
+      .kpi-value { font-size: 1.25rem; }
+      .map-container { height: 270px; min-height: 220px; }
+      .chart-box { height: 270px; }
+      .header-meta { align-items: flex-start; width: 100%; }
+      .search-input { width: 100%; min-width: 0; }
+      .sc-stats { gap: 12px; }
+      .seg-btn { padding: 6px 8px; font-size: 0.75rem; }
+      .brand-text h1 { font-size: 1.22rem; }
+    }
+    @media (max-width: 420px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .brand-emblem { width: 44px; height: 44px; }
+      .brand-emblem svg { width: 26px; height: 26px; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .map-container { height: 270px; }
+      .chart-box { height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="board-ribbon" aria-hidden="true"></div>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <rect x="30" y="7" width="4" height="12" rx="1"/>
+            <rect x="25" y="11" width="14" height="4" rx="1"/>
+            <path d="M20 30c0-7 5-11 12-11s12 4 12 11c0 4-2.2 6.8-4 9.5L42 50H22l2-10.5C22.2 36.8 20 34 20 30z"/>
+            <rect x="19" y="49" width="26" height="4.5" rx="2"/>
+            <rect x="16" y="54" width="32" height="5" rx="2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="title">Chess.com Data Analysis</h1>
+          <p data-i18n="subtitle">Global Elo ratings, activity &amp; top sampled players across 36 nations (Databricks + dbt)</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <div class="pill-row">
+          <span class="meta-pill" id="snapshotPill">Snapshot: —</span>
+          <span class="meta-pill neutral" id="samplePill">Sample: —</span>
+        </div>
+        <div class="utility-btns">
+          <button class="util-btn gold" id="jumpIsraelBtn" type="button">
+            <span>🇮🇱</span>
+            <span data-i18n="focusIsrael">Focus Israel</span>
+          </button>
+          <button class="util-btn" id="langToggleBtn" type="button" aria-label="Switch language">עברית / EN</button>
+          <button class="util-btn" id="themeToggleBtn" type="button" aria-label="Toggle dark/light theme">☀ Light</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Prominent Sample Warning Strip -->
+    <div class="caveat-strip" role="note">
+      <span id="bannerCaveat"></span>
+      <a href="#methodology" data-i18n="readLimitations">Read methodology &amp; limitations ↓</a>
+    </div>
+
+    <!-- Interactive Controls -->
+    <section class="controls" aria-label="Dashboard filters">
+      <div class="control-group">
+        <span class="control-label" data-i18n="timeControlLabel">Time Control</span>
+        <div class="seg-group" id="tcGroup">
+          <button class="seg-btn active" data-tc="rapid" type="button">
+            <!-- Rook icon -->
+            <svg viewBox="0 0 24 24"><path d="M5 4h3v2h2V4h4v2h2V4h3v5l-2 2v7l2 2v2H5v-2l2-2v-7L5 9V4z"/></svg>
+            <span data-i18n="tcRapid">Rapid</span>
+          </button>
+          <button class="seg-btn" data-tc="blitz" type="button">
+            <!-- Knight icon -->
+            <svg viewBox="0 0 24 24"><path d="M19 22H5v-2l2-2v-3c0-3 2-5 4-6l-2-1 1-3c2-2 5-3 7-2 1 1 2 3 2 5 0 2-1 4-2 5l1 5 1 2v2z"/></svg>
+            <span data-i18n="tcBlitz">Blitz</span>
+          </button>
+          <button class="seg-btn" data-tc="bullet" type="button">
+            <!-- Pawn icon -->
+            <svg viewBox="0 0 24 24"><path d="M12 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm-3 8h6l1 3h-2l2 4 2 2v2H6v-2l2-2 2-4H8l1-3z"/></svg>
+            <span data-i18n="tcBullet">Bullet</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label" data-i18n="mapMetricLabel">World Map Metric</span>
+        <div class="seg-group" id="metricGroup">
+          <button class="seg-btn active" data-metric="mean_rating" type="button" data-i18n="metricMean">Mean Rating</button>
+          <button class="seg-btn" data-metric="median_rating" type="button" data-i18n="metricMedian">Median Rating</button>
+          <button class="seg-btn" data-metric="listed_players_pct_population" type="button" data-i18n="metricPctPop">Players % Pop</button>
+          <button class="seg-btn" data-metric="games_per_player_per_day" type="button" data-i18n="metricGamesDay">Games / Day</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Key metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 .9-4.5 4.3 1.1 6.3L12 16.5 6.4 19.5l1.1-6.3L3 8.9 9 8l3-6z"/></svg>
+          <span data-i18n="kpiCountries">Tracked Countries</span>
+        </div>
+        <div class="kpi-value" id="kpiCountriesVal">—</div>
+        <div class="kpi-sub" id="kpiCountriesSub">—</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <svg viewBox="0 0 24 24"><path d="M12 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zm-3 8h6l1 3h-2l2 4 2 2v2H6v-2l2-2 2-4H8l1-3z"/></svg>
+          <span data-i18n="kpiSampled">Sampled Players</span>
+        </div>
+        <div class="kpi-value" id="kpiSampledVal">—</div>
+        <div class="kpi-sub" id="kpiSampledSub">—</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <svg viewBox="0 0 24 24"><path d="M5 4h3v2h2V4h4v2h2V4h3v5l-2 2v7l2 2v2H5v-2l2-2v-7L5 9V4z"/></svg>
+          <span data-i18n="kpiGlobalMean">Global Sample Mean</span>
+        </div>
+        <div class="kpi-value" id="kpiGlobalMeanVal">—</div>
+        <div class="kpi-sub" id="kpiGlobalMeanSub">—</div>
+      </div>
+
+      <div class="kpi-card highlight">
+        <div class="kpi-label">
+          <span>🇮🇱</span>
+          <span data-i18n="kpiIsrael">Israel Snapshot</span>
+        </div>
+        <div class="kpi-value" id="kpiIsraelVal">—</div>
+        <div class="kpi-sub" id="kpiIsraelSub">—</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <svg viewBox="0 0 24 24"><path d="M19 22H5v-2l2-2v-3c0-3 2-5 4-6l-2-1 1-3c2-2 5-3 7-2 1 1 2 3 2 5 0 2-1 4-2 5l1 5 1 2v2z"/></svg>
+          <span data-i18n="kpiGamesDay">Avg Games / Player / Day</span>
+        </div>
+        <div class="kpi-value" id="kpiGamesDayVal">—</div>
+        <div class="kpi-sub" id="kpiGamesDaySub">—</div>
+      </div>
+    </section>
+
+    <!-- Interactive World Map -->
+    <div class="main-stack">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <!-- Queen icon -->
+              <svg viewBox="0 0 24 24"><path d="M3 7l4 4 5-6 5 6 4-4-2 11H5L3 7zm2 13h14v2H5v-2z"/></svg>
+              <h2 data-i18n="mapTitle">Global Chess Map (Click a country to drill down)</h2>
+            </div>
+            <div class="card-sub" id="mapSubtitle">—</div>
+          </div>
+          <span class="meta-pill neutral" id="mapMetricPill">—</span>
+        </div>
+        <div id="worldMap" class="map-container" aria-label="Interactive world chess map"></div>
+      </section>
+    </div>
+
+    <!-- Selected Country Active Banner -->
+    <div class="selected-country-banner" id="selectedBanner">
+      <div class="sc-left">
+        <div class="sc-flag" id="scFlag">🇮🇱</div>
+        <div>
+          <div class="sc-name" id="scName">Israel</div>
+          <div class="sc-meta" id="scMeta">—</div>
+        </div>
+      </div>
+      <div class="sc-stats" id="scStats"></div>
+    </div>
+
+    <!-- Deep Dive: Elo Distribution + Top 20 -->
+    <section class="deep-dive-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <!-- Bishop icon -->
+              <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 1 1 0 4c-.3 0-.6-.1-.8-.2C8.8 7.5 8 10 8 12c0 2 1 3.5 2 4.5L7 20v2h10v-2l-3-3.5c1-1 2-2.5 2-4.5 0-2-.8-4.5-3.2-6.2-.2.1-.5.2-.8.2zm-1 7l2 2-1.5 1.5-2-2L11 9z"/></svg>
+              <h2 id="distTitle">Elo Distribution</h2>
+            </div>
+            <div class="card-sub" id="distSubtitle">—</div>
+          </div>
+          <label class="inline-check">
+            <input type="checkbox" id="compareGlobalCheck" checked />
+            <span data-i18n="compareGlobal">Compare Global Avg</span>
+          </label>
+        </div>
+        <div id="distChart" class="chart-box" aria-label="Elo distribution chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">
+              <!-- King icon -->
+              <svg viewBox="0 0 24 24"><path d="M11 2h2v3h3v2h-3v2.1c2.8.4 5 2.4 5 5.4 0 2-.9 3.6-2 4.8L17 21H7l1-1.7c-1.1-1.2-2-2.8-2-4.8 0-3 2.2-5 5-5.4V7H8V5h3V2z"/></svg>
+              <h2 id="top20Title">Top 20 Strongest Sampled Players</h2>
+            </div>
+            <div class="card-sub" id="top20Subtitle">—</div>
+          </div>
+        </div>
+        <div class="table-wrap tall">
+          <table class="top20">
+            <thead>
+              <tr>
+                <th data-i18n="colRank">#</th>
+                <th data-i18n="colPlayer">Player</th>
+                <th class="num" data-i18n="colRating">Rating</th>
+                <th class="num" data-i18n="colBest">Peak</th>
+                <th class="num" data-i18n="colWinRate">Win %</th>
+                <th class="num" data-i18n="colGames">Games</th>
+                <th data-i18n="colRecentGames">Recent Games</th>
+              </tr>
+            </thead>
+            <tbody id="top20Body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Country Leaderboard Table -->
+    <section class="card" style="margin-bottom: 18px;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">
+            <svg viewBox="0 0 24 24"><path d="M3 3h18v4H3V3zm0 7h18v4H3v-4zm0 7h18v4H3v-4z"/></svg>
+            <h2 data-i18n="tableTitle">Country Leaderboard (36 Nations)</h2>
+          </div>
+          <div class="card-sub" data-i18n="tableSub">Click column headers to sort; click any row to inspect distribution and top 20 players.</div>
+        </div>
+        <div class="table-controls">
+          <input type="search" id="countrySearch" class="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search country..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="countryTable">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="country_name" data-i18n="colCountry">Country</th>
+              <th class="sortable num" data-sort="api_listed_players" data-i18n="colListed">API Listed</th>
+              <th class="sortable num" data-sort="sampled_players" data-i18n="colSampled">Sampled</th>
+              <th class="sortable num" data-sort="mean_rating" data-i18n="colMean">Mean Elo</th>
+              <th class="sortable num" data-sort="median_rating" data-i18n="colMedian">Median Elo</th>
+              <th class="sortable num" data-sort="listed_players_pct_population" data-i18n="colPctPop">% of Pop</th>
+              <th class="sortable num" data-sort="games_per_player_per_day" data-i18n="colGpd">Games/Day</th>
+            </tr>
+          </thead>
+          <tbody id="countryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Daily Trends Card -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">
+            <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8-1.4-1.4L13 12.2l-4-4L1.6 15.6 3 17z"/></svg>
+            <h2 data-i18n="trendsTitle">Daily Snapshot Trends</h2>
+          </div>
+          <div class="card-sub" id="trendsSubtitle">—</div>
+        </div>
+      </div>
+      <div id="trendsChart" class="trend-chart-box" aria-label="Daily snapshot trend chart"></div>
+    </section>
+
+    <div class="board-ribbon gold-edge" aria-hidden="true"></div>
+
+    <!-- Methodology & Known Limitations (Required on Dashboard) -->
+    <section class="card" id="methodology">
+      <div class="card-header">
+        <div>
+          <div class="card-title">
+            <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>
+            <h2 data-i18n="methodTitle">Methodology &amp; Known Limitations</h2>
+          </div>
+          <div class="card-sub" data-i18n="methodSub">Transparency notes for interpreting every metric in this public Chess.com dataset.</div>
+        </div>
+      </div>
+      <div class="limits-grid">
+        <div class="limit-item">
+          <h3 data-i18n="lim1Title">1. 10,000-Player API Cap (Sample, Not Census)</h3>
+          <p data-i18n="lim1Body">The public endpoint /pub/country/{code}/players returns at most the first 10,000 usernames per country. Every rating, Elo distribution, and games/day metric is therefore a statistical sample — not a full national census. For capped nations, "% of Population" is strictly a lower bound (≥) of API-listed accounts divided by 2024 World Bank / UN population.</p>
+        </div>
+        <div class="limit-item">
+          <h3 data-i18n="lim2Title">2. Self-Selected Country Flag</h3>
+          <p data-i18n="lim2Body">The country flag shown on Chess.com profiles is chosen voluntarily by each user and is not verified physical residence or citizenship. Expat communities, VPNs, and personal heritage choices can affect country attribution.</p>
+        </div>
+        <div class="limit-item">
+          <h3 data-i18n="lim3Title">3. Sampled Top-20 Ranking (No Official Leaderboard)</h3>
+          <p data-i18n="lim3Body">The Chess.com public API does not expose an official per-country leaderboard endpoint. The "Top 20" table is computed solely by sorting the daily sampled players for each country by their current rating. Famous Grandmasters may not appear on a given day unless randomly included in the sample.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        <span data-i18n="footerData">Data: Public Chess.com API (api.chess.com/pub/) · Population: World Bank / UN WPP 2024 · Pipeline: Python → Databricks Delta → dbt</span>
+      </div>
+      <div>
+        <a href="https://www.chess.com/news/view/published-data-api" target="_blank" rel="noopener noreferrer" data-i18n="footerApiDocs">Chess.com API Docs ↗</a>
+        &nbsp;·&nbsp;
+        <a href="../methodology-and-limitations.md" data-i18n="footerMethodDoc">Full Methodology ↗</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const I18N = {
+        en: {
+          title: "Chess.com Data Analysis",
+          subtitle: "Global Elo ratings, activity & top sampled players across 36 nations (Databricks + dbt)",
+          focusIsrael: "Focus Israel",
+          readLimitations: "Read methodology & limitations ↓",
+          timeControlLabel: "Time Control",
+          mapMetricLabel: "World Map Metric",
+          tcRapid: "Rapid",
+          tcBlitz: "Blitz",
+          tcBullet: "Bullet",
+          metricMean: "Mean Rating",
+          metricMedian: "Median Rating",
+          metricPctPop: "Players % Pop",
+          metricGamesDay: "Games / Day",
+          kpiCountries: "Tracked Countries",
+          kpiSampled: "Sampled Players",
+          kpiGlobalMean: "Global Sample Mean",
+          kpiIsrael: "Israel Snapshot",
+          kpiGamesDay: "Avg Games / Player / Day",
+          mapTitle: "Global Chess Map (Click a country to drill down)",
+          compareGlobal: "Compare Global Avg",
+          top20Title: "Top 20 Strongest Sampled Players",
+          colRank: "#",
+          colPlayer: "Player",
+          colRating: "Rating",
+          colBest: "Peak",
+          colWinRate: "Win %",
+          colGames: "Games",
+          colRecentGames: "Recent Games",
+          viewGames: "Games ↗",
+          tableTitle: "Country Leaderboard (36 Nations)",
+          tableSub: "Click column headers to sort; click any row to inspect Elo distribution and top 20 players.",
+          searchPlaceholder: "Search country...",
+          colCountry: "Country",
+          colListed: "API Listed",
+          colSampled: "Sampled",
+          colMean: "Mean Elo",
+          colMedian: "Median Elo",
+          colPctPop: "% of Pop",
+          colGpd: "Games/Day",
+          trendsTitle: "Daily Snapshot Trends",
+          methodTitle: "Methodology & Known Limitations",
+          methodSub: "Transparency notes for interpreting every metric in this public Chess.com dataset.",
+          lim1Title: "1. 10,000-Player API Cap (Sample, Not Census)",
+          lim1Body: "The public endpoint /pub/country/{code}/players returns at most the first 10,000 usernames per country. Every rating, Elo distribution, and games/day metric is therefore a statistical sample — not a full national census. For capped nations, \"% of Population\" is strictly a lower bound (≥) based on API-listed accounts divided by 2024 World Bank / UN population. Note: Chess.com currently returns upstream error 3024 for mega-countries such as US and IN; they remain monitored daily for automatic recovery.",
+          lim2Title: "2. Self-Selected Country Flag",
+          lim2Body: "The country flag shown on Chess.com profiles is chosen voluntarily by each user and is not verified physical residence or citizenship. Diaspora communities and personal flag choices affect attribution.",
+          lim3Title: "3. Sampled Top-20 Ranking (No Official Leaderboard)",
+          lim3Body: "The Chess.com public API does not provide an official country leaderboard endpoint. The Top 20 list is computed by sorting the daily sampled players for each country by current rating, so top Grandmasters appear only when included in the daily sample.",
+          footerData: "Data: Public Chess.com API (api.chess.com/pub/) · Population: World Bank / UN WPP 2024 · Pipeline: Python → Databricks Delta → dbt",
+          footerApiDocs: "Chess.com API Docs ↗",
+          footerMethodDoc: "Full Methodology ↗",
+          capTag: "10K CAP",
+          israelTag: "IL",
+          snapshotPrefix: "Snapshot",
+          samplePrefix: "Sampled",
+          bannerCaveatText: "Sampled data: Chess.com caps each country list at 10,000 usernames, country flags are self-reported, and Top-20 rankings are computed from daily samples (not an official API leaderboard).",
+          themeLight: "☀ Light",
+          themeDark: "☾ Dark",
+          langSwitch: "עברית",
+          notTracked: "Not in the 36-country sample",
+          countryAvgLabel: "Selected Country",
+          globalAvgLabel: "Global 36-Country Avg",
+          meanLine: "Mean",
+          medianLine: "Median",
+          popLabel: "Population (2024)",
+          listedLabel: "API Listed",
+          ratedLabel: "Rated",
+          iqrLabel: "IQR (P25–P75)",
+          gamesPerDayLabel: "Games / Player / Day",
+          pctPopLabel: "Listed % Pop",
+          rankLabel: "Rank",
+          of36: "of 36",
+          noDataRow: "No matching countries found.",
+          noPlayersRow: "No rated players in this time control for the current sample.",
+          trendsSingle: "1 daily snapshot collected so far ({date}). Historical lines extend automatically with each daily GitHub Actions run.",
+          trendsMulti: "{n} daily snapshots tracked ({first} → {last}). Showing weighted global mean Elo and average country median.",
+          distSubtitleTpl: "{country} · {tc} · {n} rated sampled players (Mean {mean}, Median {median})",
+          top20SubtitleTpl: "Sorted by {tc} rating within the daily sample — not an official Chess.com leaderboard.",
+          mapSubtitleTpl: "Hover for details · Click any highlighted nation to sync charts and Top-20 table below.",
+          bucketPct: "% of rated players",
+          apiUnavailableTip: "Chess.com upstream API error ({code}) — country player list currently unavailable; retried daily."
+        },
+        he: {
+          title: "ניתוח נתוני Chess.com",
+          subtitle: "מדדי Elo עולמיים, פעילות ושחקנים מובילים במדגם מ-36 מדינות (Databricks + dbt)",
+          focusIsrael: "מיקוד ישראל",
+          readLimitations: "מתודולוגיה ומגבלות ↓",
+          timeControlLabel: "קצב משחק",
+          mapMetricLabel: "מדד במפה העולמית",
+          tcRapid: "ראפיד",
+          tcBlitz: "בליץ",
+          tcBullet: "בולט",
+          metricMean: "דירוג ממוצע",
+          metricMedian: "דירוג חציוני",
+          metricPctPop: "% שחקנים מהאוכלוסייה",
+          metricGamesDay: "משחקים / יום",
+          kpiCountries: "מדינות במעקב",
+          kpiSampled: "שחקנים במדגם",
+          kpiGlobalMean: "ממוצע עולמי (מדגם)",
+          kpiIsrael: "ישראל במבט מהיר",
+          kpiGamesDay: "ממוצע משחקים / שחקן / יום",
+          mapTitle: "מפת שחמט עולמית (לחצו על מדינה להעמקה)",
+          compareGlobal: "השווה לממוצע העולמי",
+          top20Title: "20 השחקנים החזקים ביותר במדגם",
+          colRank: "#",
+          colPlayer: "שחקן",
+          colRating: "דירוג",
+          colBest: "שיא",
+          colWinRate: "% ניצחונות",
+          colGames: "משחקים",
+          colRecentGames: "משחקים אחרונים",
+          viewGames: "משחקים ↗",
+          tableTitle: "טבלת דירוג מדינות (36 מדינות)",
+          tableSub: "לחצו על כותרת עמודה למיון; לחצו על שורה להצגת התפלגות Elo ו-20 המובילים.",
+          searchPlaceholder: "חיפוש מדינה...",
+          colCountry: "מדינה",
+          colListed: "רשומים ב-API",
+          colSampled: "נדגמו",
+          colMean: "ממוצע Elo",
+          colMedian: "חציון Elo",
+          colPctPop: "% מהאוכלוסייה",
+          colGpd: "משחקים/יום",
+          trendsTitle: "מגמת צילומי מצב יומיים",
+          methodTitle: "מתודולוגיה ומגבלות ידועות",
+          methodSub: "שקיפות מלאה לפרשנות כל מדד המבוסס על ה-API הציבורי של Chess.com.",
+          lim1Title: "1. תקרה של 10,000 שחקנים ב-API (מדגם, לא מפקד)",
+          lim1Body: "נקודת הקצה /pub/country/{code}/players מחזירה לכל היותר את 10,000 השחקנים הראשונים לכל מדינה. לכן כל דירוג, התפלגות Elo וקצב משחקים מבוססים על מדגם סטטיסטי ולא על כלל השחקנים במדינה. במדינות שהגיעו לתקרה, אחוז האוכלוסייה הוא חסם תחתון בלבד (≥). הערה: במדינות ענק כמו ארה״ב והודו (US, IN), ה-API של Chess.com מחזיר כיום שגיאה פנימית 3024 והן נבדקות אוטומטית מדי יום.",
+          lim2Title: "2. דגל מדינה בבחירה עצמית",
+          lim2Body: "דגל המדינה בפרופיל Chess.com נבחר באופן עצמאי על ידי המשתמש ואינו מאמת מגורים פיזיים או אזרחות.",
+          lim3Title: "3. דירוג טופ-20 מבוסס מדגם (ללא טבלה רשמית)",
+          lim3Body: "ה-API הציבורי של Chess.com אינו מספק טבלת דירוג רשמית לפי מדינה. רשימת 20 המובילים מחושבת על ידי מיון השחקנים שנדגמו באותו יום בלבד, ולכן רבי-אמנים מובילים יופיעו רק אם נכללו במדגם היומי.",
+          footerData: "מקור: API ציבורי של Chess.com · אוכלוסייה: הבנק העולמי / האו״ם 2024 · צינור: Python → Databricks Delta → dbt",
+          footerApiDocs: "תיעוד ה-API ↗",
+          footerMethodDoc: "מסמך מתודולוגיה ↗",
+          capTag: "תקרת 10K",
+          israelTag: "ישראל",
+          snapshotPrefix: "תאריך דגימה",
+          samplePrefix: "נדגמו",
+          bannerCaveatText: "נתוני מדגם בלבד: Chess.com מגבילה כל רשימת מדינה ל-10,000 שחקנים, דגל המדינה נבחר ידנית ודירוג הטופ-20 מחושב מהמדגם היומי (אינו טבלה רשמית).",
+          themeLight: "☀ בהיר",
+          themeDark: "☾ כהה",
+          langSwitch: "English",
+          notTracked: "אינה כלולה במדגם 36 המדינות",
+          countryAvgLabel: "מדינה נבחרת",
+          globalAvgLabel: "ממוצע עולמי (36 מדינות)",
+          meanLine: "ממוצע",
+          medianLine: "חציון",
+          popLabel: "אוכלוסייה (2024)",
+          listedLabel: "רשומים ב-API",
+          ratedLabel: "מדורגים",
+          iqrLabel: "IQR (P25–P75)",
+          gamesPerDayLabel: "משחקים / שחקן / יום",
+          pctPopLabel: "% מהאוכלוסייה",
+          rankLabel: "דירוג",
+          of36: "מתוך 36",
+          noDataRow: "לא נמצאו מדינות תואמות.",
+          noPlayersRow: "אין שחקנים מדורגים בקצב זה במדגם הנוכחי.",
+          trendsSingle: "נאסף עד כה צילום מצב יומי אחד ({date}). קווי המגמה יתארכו אוטומטית עם כל ריצה יומית ב-GitHub Actions.",
+          trendsMulti: "מעקב אחר {n} ימים ({first} → {last}). מוצג ממוצע Elo עולמי משוקלל וחציון מדינות.",
+          distSubtitleTpl: "{country} · {tc} · {n} שחקנים מדורגים במדגם (ממוצע {mean}, חציון {median})",
+          top20SubtitleTpl: "ממוין לפי דירוג {tc} בתוך המדגם היומי — אינו דירוג רשמי של Chess.com.",
+          mapSubtitleTpl: "רחפו לפרטים · לחצו על כל מדינה מודגשת לסנכרון ההתפלגות ורשימת הטופ-20.",
+          bucketPct: "% מהשחקנים המדורגים",
+          apiUnavailableTip: "שגיאה פנימית ב-API של Chess.com ({code}) — רשימת השחקנים אינה זמינה כרגע ומנוטרת יומית."
+        }
+      };
+
+      const MARTS = window.CHESS_MARTS || null;
+      const WORLD_GEO = window.WORLD_GEOJSON || null;
+
+      if (!MARTS) {
+        document.body.innerHTML = "<div style='padding:40px;font-family:sans-serif;color:#f5f2ea;background:#0b0c0f;min-height:100vh'><h2>Data bundle missing</h2><p>Run <code>python scripts/build_dashboards.py --source local</code> to generate <code>docs/dashboard/data/chess_marts.js</code>.</p></div>";
+        return;
+      }
+
+      if (WORLD_GEO && window.echarts) {
+        echarts.registerMap("world_chess", WORLD_GEO);
+      }
+
+      const state = {
+        lang: localStorage.getItem("chess_dash_lang") || "en",
+        theme: localStorage.getItem("chess_dash_theme") || "dark",
+        tc: "rapid",
+        metric: "mean_rating",
+        selectedCountry: "IL",
+        sortKey: "mean_rating",
+        sortDir: "desc",
+        search: "",
+        compareGlobal: true
+      };
+
+      function isLiveCountry(c) {
+        return Boolean(c && (c.api_status || "ok") === "ok" && Number(c.sampled_players || 0) > 0);
+      }
+
+      const countriesByCode = {};
+      MARTS.countries.forEach((c) => { countriesByCode[c.country_code] = c; });
+      if (!isLiveCountry(countriesByCode[state.selectedCountry])) {
+        const firstLive = MARTS.countries.find(isLiveCountry);
+        state.selectedCountry = firstLive ? firstLive.country_code : MARTS.countries[0].country_code;
+      }
+
+      let mapChart = null;
+      let distChart = null;
+      let trendsChart = null;
+
+      function t(key) {
+        return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+      }
+
+      function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      }
+
+      function cName(c) {
+        return state.lang === "he" ? c.country_name_he : c.country_name_en;
+      }
+
+      function cRegion(c) {
+        return state.lang === "he" ? c.region_he : c.region_en;
+      }
+
+      function tcLabel(tc) {
+        if (tc === "rapid") return t("tcRapid");
+        if (tc === "blitz") return t("tcBlitz");
+        return t("tcBullet");
+      }
+
+      function metricVal(c, tc, metric) {
+        if (metric === "listed_players_pct_population") return Number(c.listed_players_pct_population || 0);
+        return Number((c.metrics[tc] && c.metrics[tc][metric]) || 0);
+      }
+
+      function fmtNum(n, digits = 0) {
+        return Number(n || 0).toLocaleString(state.lang === "he" ? "he-IL" : "en-US", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      }
+
+      function fmtPctPop(val, isCapped) {
+        const prefix = isCapped ? "≥" : "";
+        return prefix + Number(val || 0).toFixed(4) + "%";
+      }
+
+      function metricLabel(m) {
+        if (m === "mean_rating") return t("metricMean");
+        if (m === "median_rating") return t("metricMedian");
+        if (m === "listed_players_pct_population") return t("metricPctPop");
+        return t("metricGamesDay");
+      }
+
+      function applyThemeAndLang() {
+        document.documentElement.setAttribute("data-theme", state.theme);
+        document.documentElement.setAttribute("lang", state.lang);
+        document.documentElement.setAttribute("dir", state.lang === "he" ? "rtl" : "ltr");
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute("content", state.theme === "dark" ? "#0b0c0f" : "#f6f3ec");
+
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (key) el.textContent = t(key);
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+          const key = el.getAttribute("data-i18n-placeholder");
+          if (key) el.setAttribute("placeholder", t(key));
+        });
+
+        document.getElementById("themeToggleBtn").textContent = state.theme === "dark" ? t("themeLight") : t("themeDark");
+        document.getElementById("langToggleBtn").textContent = t("langSwitch");
+        document.getElementById("bannerCaveat").textContent = t("bannerCaveatText");
+        document.getElementById("snapshotPill").textContent = `${t("snapshotPrefix")}: ${MARTS.metadata.snapshot_date}`;
+        document.getElementById("samplePill").textContent = `${t("samplePrefix")}: ${fmtNum(MARTS.metadata.total_sampled_players)}`;
+      }
+
+      function renderKPIs() {
+        const gs = MARTS.global_summary[state.tc] || {};
+        const il = countriesByCode.IL;
+        const liveCountries = MARTS.countries.filter(isLiveCountry);
+
+        document.getElementById("kpiCountriesVal").innerHTML = `<span class="ltr-num">${fmtNum(liveCountries.length)} / ${fmtNum(MARTS.metadata.country_count)}</span>`;
+        const cappedCount = liveCountries.filter((c) => c.is_capped_10k).length;
+        const offlineCodes = MARTS.countries.filter((c) => !isLiveCountry(c)).map((c) => c.country_code);
+        document.getElementById("kpiCountriesSub").textContent = state.lang === "he"
+          ? `${cappedCount} עם תקרת 10K${offlineCodes.length ? ` · API 3024: ${offlineCodes.join(",")}` : ""}`
+          : `${cappedCount} capped at 10K${offlineCodes.length ? ` · API 3024: ${offlineCodes.join(",")}` : ""}`;
+
+        document.getElementById("kpiSampledVal").textContent = fmtNum(MARTS.metadata.total_sampled_players);
+        document.getElementById("kpiSampledSub").textContent = state.lang === "he"
+          ? `ממוצע ${fmtNum(MARTS.metadata.avg_sample_size_per_country, 0)} למדינה פעילה`
+          : `~${fmtNum(MARTS.metadata.avg_sample_size_per_country, 0)} avg / live country`;
+
+        document.getElementById("kpiGlobalMeanVal").textContent = fmtNum(gs.mean_rating, 1);
+        document.getElementById("kpiGlobalMeanSub").textContent = `${t("medianLine")}: ${fmtNum(gs.median_rating, 1)} · ${tcLabel(state.tc)}`;
+
+        if (isLiveCountry(il)) {
+          const sortedByMean = [...liveCountries].sort((a, b) => metricVal(b, state.tc, "mean_rating") - metricVal(a, state.tc, "mean_rating"));
+          const ilRank = sortedByMean.findIndex((c) => c.country_code === "IL") + 1;
+          document.getElementById("kpiIsraelVal").textContent = fmtNum(il.metrics[state.tc].mean_rating, 1);
+          document.getElementById("kpiIsraelSub").textContent = `${t("rankLabel")} #${ilRank} / ${liveCountries.length} · ${t("medianLine")} ${fmtNum(il.metrics[state.tc].median_rating, 1)}`;
+        }
+
+        document.getElementById("kpiGamesDayVal").textContent = fmtNum(gs.avg_games_per_player_per_day, 2);
+        document.getElementById("kpiGamesDaySub").textContent = state.lang === "he"
+          ? `ממוצע 30 יום (${tcLabel(state.tc)})`
+          : `30-day rolling avg (${tcLabel(state.tc)})`;
+      }
+
+      function renderWorldMap() {
+        const container = document.getElementById("worldMap");
+        if (!window.echarts || !WORLD_GEO) return;
+        if (!mapChart) {
+          mapChart = echarts.init(container);
+          mapChart.on("click", (params) => {
+            if (params && params.name && isLiveCountry(countriesByCode[params.name])) {
+              state.selectedCountry = params.name;
+              renderAll();
+            }
+          });
+        }
+
+        const liveCountries = MARTS.countries.filter(isLiveCountry);
+        const values = liveCountries.map((c) => metricVal(c, state.tc, state.metric));
+        const minV = Math.min(...values);
+        const maxV = Math.max(...values);
+
+        const data = liveCountries.map((c) => ({
+          name: c.country_code,
+          value: metricVal(c, state.tc, state.metric),
+          itemStyle: c.country_code === state.selectedCountry
+            ? { borderColor: cssVar("--accent"), borderWidth: 2.2 }
+            : undefined
+        }));
+
+        const ramp = [
+          cssVar("--map-ramp-0"),
+          cssVar("--map-ramp-1"),
+          cssVar("--map-ramp-2"),
+          cssVar("--map-ramp-3"),
+          cssVar("--map-ramp-4"),
+          cssVar("--map-ramp-5")
+        ];
+
+        document.getElementById("mapMetricPill").textContent = `${tcLabel(state.tc)} · ${metricLabel(state.metric)}`;
+        document.getElementById("mapSubtitle").textContent = t("mapSubtitleTpl");
+
+        mapChart.setOption({
+          backgroundColor: "transparent",
+          tooltip: {
+            trigger: "item",
+            confine: true,
+            backgroundColor: state.theme === "dark" ? "#13151b" : "#ffffff",
+            borderColor: cssVar("--accent-border"),
+            borderWidth: 1,
+            textStyle: { color: cssVar("--text"), fontFamily: "Inter, Heebo, sans-serif", fontSize: 12 },
+            formatter: (params) => {
+              const cc = params.name;
+              const c = countriesByCode[cc];
+              if (!c) {
+                return `<strong>${params.data && params.data.displayName ? params.data.displayName : cc}</strong><br/><span style="opacity:0.7">${t("notTracked")}</span>`;
+              }
+              if (!isLiveCountry(c)) {
+                const codeLabel = (c.api_status || "error").replace("upstream_error_", "");
+                return `<div style="direction:${state.lang === "he" ? "rtl" : "ltr"};max-width:250px"><strong>${c.flag_emoji} ${cName(c)}</strong><br/><span style="color:${cssVar("--accent")}">${t("apiUnavailableTip").replace("{code}", codeLabel)}</span></div>`;
+              }
+              const m = c.metrics[state.tc];
+              const capNote = c.is_capped_10k ? ` <span style="color:${cssVar("--accent")};font-weight:700">[${t("capTag")}]</span>` : "";
+              return `
+                <div style="direction:${state.lang === "he" ? "rtl" : "ltr"};min-width:190px">
+                  <div style="font-size:14px;font-weight:700;margin-bottom:4px">${c.flag_emoji} ${cName(c)}${capNote}</div>
+                  <div>${t("colMean")}: <strong>${fmtNum(m.mean_rating, 1)}</strong></div>
+                  <div>${t("colMedian")}: <strong>${fmtNum(m.median_rating, 1)}</strong></div>
+                  <div>${t("listedLabel")}: <strong>${fmtNum(c.api_listed_players)}</strong> (${fmtPctPop(c.listed_players_pct_population, c.is_capped_10k)})</div>
+                  <div>${t("gamesPerDayLabel")}: <strong>${fmtNum(m.games_per_player_per_day, 2)}</strong></div>
+                  <div>${t("colSampled")}: <strong>${fmtNum(c.sampled_players)}</strong> (${t("ratedLabel")}: ${fmtNum(m.rated_players)})</div>
+                </div>`;
+            }
+          },
+          visualMap: {
+            min: minV,
+            max: maxV > minV ? maxV : minV + 1,
+            orient: "horizontal",
+            left: "center",
+            bottom: 10,
+            calculable: false,
+            text: [metricLabel(state.metric), ""],
+            textStyle: { color: cssVar("--muted"), fontSize: 11 },
+            inRange: { color: ramp },
+            formatter: (v) => {
+              if (state.metric === "listed_players_pct_population") return Number(v).toFixed(3) + "%";
+              if (state.metric === "games_per_player_per_day") return Number(v).toFixed(2);
+              return Math.round(v);
+            }
+          },
+          series: [{
+            name: metricLabel(state.metric),
+            type: "map",
+            map: "world_chess",
+            roam: true,
+            scaleLimit: { min: 1, max: 6 },
+            selectedMode: false,
+            itemStyle: {
+              areaColor: cssVar("--map-empty"),
+              borderColor: cssVar("--map-border"),
+              borderWidth: 0.7
+            },
+            emphasis: {
+              label: { show: false },
+              itemStyle: {
+                areaColor: cssVar("--accent-hover"),
+                borderColor: cssVar("--text"),
+                borderWidth: 1.2
+              }
+            },
+            data
+          }]
+        }, true);
+      }
+
+      function renderSelectedBanner() {
+        const c = countriesByCode[state.selectedCountry];
+        if (!c) return;
+        const m = c.metrics[state.tc];
+        document.getElementById("scFlag").textContent = c.flag_emoji;
+        document.getElementById("scName").textContent = `${cName(c)} (${c.country_code})`;
+        document.getElementById("scMeta").textContent = `${cRegion(c)} · ${t("popLabel")}: ${fmtNum(c.population_2024)} · ${t("listedLabel")}: ${fmtNum(c.api_listed_players)}${c.is_capped_10k ? " (" + t("capTag") + ")" : ""}`;
+
+        document.getElementById("scStats").innerHTML = `
+          <div><div class="sc-stat-val"><span class="ltr-num">${fmtNum(m.mean_rating, 1)}</span></div><div class="sc-stat-lbl">${t("colMean")}</div></div>
+          <div><div class="sc-stat-val"><span class="ltr-num">${fmtNum(m.median_rating, 1)}</span></div><div class="sc-stat-lbl">${t("colMedian")}</div></div>
+          <div><div class="sc-stat-val"><span class="ltr-num">${fmtNum(m.p25_rating, 0)}–${fmtNum(m.p75_rating, 0)}</span></div><div class="sc-stat-lbl">${t("iqrLabel")}</div></div>
+          <div><div class="sc-stat-val"><span class="ltr-num">${fmtPctPop(c.listed_players_pct_population, c.is_capped_10k)}</span></div><div class="sc-stat-lbl">${t("pctPopLabel")}</div></div>
+          <div><div class="sc-stat-val"><span class="ltr-num">${fmtNum(m.games_per_player_per_day, 2)}</span></div><div class="sc-stat-lbl">${t("gamesPerDayLabel")}</div></div>
+        `;
+      }
+
+      function renderDistribution() {
+        const c = countriesByCode[state.selectedCountry];
+        if (!c || !window.echarts) return;
+        const m = c.metrics[state.tc];
+        const dist = (MARTS.distributions[c.country_code] && MARTS.distributions[c.country_code][state.tc]) || [];
+        const globalDist = MARTS.global_distributions[state.tc] || [];
+
+        document.getElementById("distTitle").textContent = `${state.lang === "he" ? "התפלגות Elo" : "Elo Distribution"} — ${c.flag_emoji} ${cName(c)}`;
+        document.getElementById("distSubtitle").textContent = t("distSubtitleTpl")
+          .replace("{country}", cName(c))
+          .replace("{tc}", tcLabel(state.tc))
+          .replace("{n}", fmtNum(m.rated_players))
+          .replace("{mean}", fmtNum(m.mean_rating, 1))
+          .replace("{median}", fmtNum(m.median_rating, 1));
+
+        const container = document.getElementById("distChart");
+        if (!distChart) distChart = echarts.init(container);
+
+        const labels = dist.map((d) => d.bucket);
+        const series = [{
+          name: t("countryAvgLabel"),
+          type: "bar",
+          data: dist.map((d) => d.pct),
+          barMaxWidth: 38,
+          itemStyle: {
+            borderRadius: [6, 6, 0, 0],
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: cssVar("--accent") },
+              { offset: 1, color: state.theme === "dark" ? "#7a6117" : "#d9bf6a" }
+            ])
+          }
+        }];
+
+        if (state.compareGlobal) {
+          series.push({
+            name: t("globalAvgLabel"),
+            type: "line",
+            smooth: true,
+            symbol: "circle",
+            symbolSize: 7,
+            data: globalDist.map((d) => d.pct),
+            lineStyle: { color: cssVar("--text-soft"), width: 2.2, type: "dashed" },
+            itemStyle: { color: cssVar("--text-soft") }
+          });
+        }
+
+        distChart.setOption({
+          backgroundColor: "transparent",
+          tooltip: {
+            trigger: "axis",
+            axisPointer: { type: "shadow" },
+            confine: true,
+            backgroundColor: state.theme === "dark" ? "#13151b" : "#ffffff",
+            borderColor: cssVar("--accent-border"),
+            textStyle: { color: cssVar("--text"), fontSize: 12 },
+            formatter: (items) => {
+              const idx = items[0].dataIndex;
+              const d = dist[idx];
+              let html = `<div style="font-weight:700;margin-bottom:4px">Elo ${d.bucket}</div>`;
+              items.forEach((it) => {
+                const extra = it.seriesIndex === 0 ? ` (${d.count})` : "";
+                html += `<div>${it.marker} ${it.seriesName}: <strong>${Number(it.value).toFixed(1)}%</strong>${extra}</div>`;
+              });
+              return html;
+            }
+          },
+          legend: {
+            top: 0,
+            textStyle: { color: cssVar("--muted"), fontSize: 11 }
+          },
+          grid: { top: 34, right: 16, bottom: 38, left: 46 },
+          xAxis: {
+            type: "category",
+            data: labels,
+            axisLabel: { color: cssVar("--chart-axis"), fontSize: 11, rotate: labels.length > 7 ? 20 : 0 },
+            axisLine: { lineStyle: { color: cssVar("--chart-grid") } }
+          },
+          yAxis: {
+            type: "value",
+            name: "%",
+            nameTextStyle: { color: cssVar("--chart-axis"), fontSize: 11 },
+            axisLabel: { color: cssVar("--chart-axis"), fontSize: 11, formatter: "{value}%" },
+            splitLine: { lineStyle: { color: cssVar("--chart-grid") } }
+          },
+          series
+        }, true);
+      }
+
+      function renderTop20() {
+        const c = countriesByCode[state.selectedCountry];
+        if (!c) return;
+        const rows = (MARTS.top_players[c.country_code] && MARTS.top_players[c.country_code][state.tc]) || [];
+        document.getElementById("top20Title").textContent = `${t("top20Title")} — ${c.flag_emoji} ${cName(c)}`;
+        document.getElementById("top20Subtitle").textContent = t("top20SubtitleTpl").replace("{tc}", tcLabel(state.tc));
+
+        const body = document.getElementById("top20Body");
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">${t("noPlayersRow")}</td></tr>`;
+          return;
+        }
+
+        body.innerHTML = rows.map((p) => {
+          const rankClass = p.rank === 1 ? "top1" : p.rank === 2 ? "top2" : p.rank === 3 ? "top3" : "";
+          const rankIcon = p.rank === 1 ? "♔ 1" : p.rank === 2 ? "♕ 2" : p.rank === 3 ? "♖ 3" : String(p.rank);
+          const wr = p.win_rate_pct !== null && p.win_rate_pct !== undefined ? `${Number(p.win_rate_pct).toFixed(1)}%` : "—";
+          const peak = p.best_rating ? fmtNum(p.best_rating) : "—";
+          return `
+            <tr>
+              <td><span class="rank-pill ${rankClass}">${rankIcon}</span></td>
+              <td><a class="ext-link" href="${p.profile_url}" target="_blank" rel="noopener noreferrer">${p.username}</a></td>
+              <td class="num"><strong>${fmtNum(p.rating)}</strong></td>
+              <td class="num" style="color:var(--muted)">${peak}</td>
+              <td class="num">${wr}</td>
+              <td class="num">${fmtNum(p.total_games)}</td>
+              <td><a class="ext-link" href="${p.recent_games_url}" target="_blank" rel="noopener noreferrer">${t("viewGames")}</a></td>
+            </tr>`;
+        }).join("");
+      }
+
+      function renderCountryTable() {
+        const q = state.search.trim().toLowerCase();
+        const filtered = MARTS.countries.filter((c) => {
+          if (!q) return true;
+          return (
+            c.country_name_en.toLowerCase().includes(q) ||
+            c.country_name_he.toLowerCase().includes(q) ||
+            c.country_code.toLowerCase().includes(q)
+          );
+        });
+
+        filtered.sort((a, b) => {
+          const la = isLiveCountry(a);
+          const lb = isLiveCountry(b);
+          if (la !== lb) return la ? -1 : 1;
+          let va, vb;
+          if (state.sortKey === "country_name") {
+            va = cName(a).toLowerCase();
+            vb = cName(b).toLowerCase();
+            return state.sortDir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+          }
+          if (state.sortKey === "api_listed_players" || state.sortKey === "sampled_players" || state.sortKey === "listed_players_pct_population") {
+            va = Number(a[state.sortKey] || 0);
+            vb = Number(b[state.sortKey] || 0);
+          } else {
+            va = Number(a.metrics[state.tc][state.sortKey] || 0);
+            vb = Number(b.metrics[state.tc][state.sortKey] || 0);
+          }
+          return state.sortDir === "asc" ? va - vb : vb - va;
+        });
+
+        // Update header sort indicators
+        document.querySelectorAll("#countryTable thead th.sortable").forEach((th) => {
+          const old = th.querySelector(".sort-arrow");
+          if (old) old.remove();
+          if (th.getAttribute("data-sort") === state.sortKey) {
+            const sp = document.createElement("span");
+            sp.className = "sort-arrow";
+            sp.textContent = state.sortDir === "asc" ? "▲" : "▼";
+            th.appendChild(sp);
+          }
+        });
+
+        const tbody = document.getElementById("countryTableBody");
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">${t("noDataRow")}</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((c) => {
+          if (!isLiveCountry(c)) {
+            const errCode = (c.api_status || "error").replace("upstream_error_", "API ");
+            return `
+              <tr class="offline-row">
+                <td><span class="country-cell"><span>${c.flag_emoji}</span><span>${cName(c)}</span><span class="err-badge">${errCode}</span></span></td>
+                <td class="num">—</td>
+                <td class="num">0</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+              </tr>`;
+          }
+          const m = c.metrics[state.tc];
+          const sel = c.country_code === state.selectedCountry ? "selected-row" : "";
+          const cap = c.is_capped_10k ? `<span class="cap-badge">${t("capTag")}</span>` : "";
+          const il = c.is_israel ? `<span class="il-badge">${t("israelTag")}</span>` : "";
+          return `
+            <tr class="clickable ${sel}" data-cc="${c.country_code}">
+              <td><span class="country-cell"><span>${c.flag_emoji}</span><span>${cName(c)}</span>${il}</span></td>
+              <td class="num">${fmtNum(c.api_listed_players)}${cap}</td>
+              <td class="num">${fmtNum(c.sampled_players)}</td>
+              <td class="num"><strong>${fmtNum(m.mean_rating, 1)}</strong></td>
+              <td class="num">${fmtNum(m.median_rating, 1)}</td>
+              <td class="num">${fmtPctPop(c.listed_players_pct_population, c.is_capped_10k)}</td>
+              <td class="num">${fmtNum(m.games_per_player_per_day, 2)}</td>
+            </tr>`;
+        }).join("");
+
+        tbody.querySelectorAll("tr.clickable").forEach((tr) => {
+          tr.addEventListener("click", () => {
+            state.selectedCountry = tr.getAttribute("data-cc");
+            renderAll();
+            document.getElementById("selectedBanner").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+        });
+      }
+
+      function renderTrends() {
+        const trends = MARTS.daily_trends || [];
+        const container = document.getElementById("trendsChart");
+        if (!window.echarts) return;
+        if (!trendsChart) trendsChart = echarts.init(container);
+
+        if (trends.length <= 1) {
+          const d = trends[0] ? trends[0].snapshot_date : MARTS.metadata.snapshot_date;
+          document.getElementById("trendsSubtitle").textContent = t("trendsSingle").replace("{date}", d);
+        } else {
+          document.getElementById("trendsSubtitle").textContent = t("trendsMulti")
+            .replace("{n}", String(trends.length))
+            .replace("{first}", trends[0].snapshot_date)
+            .replace("{last}", trends[trends.length - 1].snapshot_date);
+        }
+
+        const dates = trends.map((r) => r.snapshot_date);
+        const meanKey = `${state.tc}_mean`;
+        const medKey = `${state.tc}_median`;
+
+        trendsChart.setOption({
+          backgroundColor: "transparent",
+          tooltip: {
+            trigger: "axis",
+            confine: true,
+            backgroundColor: state.theme === "dark" ? "#13151b" : "#ffffff",
+            borderColor: cssVar("--accent-border"),
+            textStyle: { color: cssVar("--text"), fontSize: 12 }
+          },
+          legend: { top: 0, textStyle: { color: cssVar("--muted"), fontSize: 11 } },
+          grid: { top: 34, right: 20, bottom: 32, left: 50 },
+          xAxis: {
+            type: "category",
+            data: dates,
+            axisLabel: { color: cssVar("--chart-axis"), fontSize: 11 },
+            axisLine: { lineStyle: { color: cssVar("--chart-grid") } }
+          },
+          yAxis: {
+            type: "value",
+            scale: true,
+            axisLabel: { color: cssVar("--chart-axis"), fontSize: 11 },
+            splitLine: { lineStyle: { color: cssVar("--chart-grid") } }
+          },
+          series: [
+            {
+              name: `${tcLabel(state.tc)} ${t("meanLine")}`,
+              type: "line",
+              smooth: true,
+              symbolSize: 9,
+              data: trends.map((r) => r[meanKey]),
+              lineStyle: { color: cssVar("--accent"), width: 2.5 },
+              itemStyle: { color: cssVar("--accent") }
+            },
+            {
+              name: `${tcLabel(state.tc)} ${t("medianLine")}`,
+              type: "line",
+              smooth: true,
+              symbolSize: 9,
+              data: trends.map((r) => r[medKey]),
+              lineStyle: { color: cssVar("--text-soft"), width: 2, type: "dashed" },
+              itemStyle: { color: cssVar("--text-soft") }
+            }
+          ]
+        }, true);
+      }
+
+      function renderAll() {
+        applyThemeAndLang();
+        renderKPIs();
+        renderWorldMap();
+        renderSelectedBanner();
+        renderDistribution();
+        renderTop20();
+        renderCountryTable();
+        renderTrends();
+      }
+
+      // Wire events
+      document.querySelectorAll("#tcGroup .seg-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#tcGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.tc = btn.getAttribute("data-tc");
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll("#metricGroup .seg-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#metricGroup .seg-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.metric = btn.getAttribute("data-metric");
+          renderWorldMap();
+        });
+      });
+
+      document.getElementById("themeToggleBtn").addEventListener("click", () => {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        localStorage.setItem("chess_dash_theme", state.theme);
+        renderAll();
+      });
+
+      document.getElementById("langToggleBtn").addEventListener("click", () => {
+        state.lang = state.lang === "en" ? "he" : "en";
+        localStorage.setItem("chess_dash_lang", state.lang);
+        renderAll();
+      });
+
+      document.getElementById("jumpIsraelBtn").addEventListener("click", () => {
+        state.selectedCountry = "IL";
+        renderAll();
+        document.getElementById("selectedBanner").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+
+      document.getElementById("compareGlobalCheck").addEventListener("change", (e) => {
+        state.compareGlobal = e.target.checked;
+        renderDistribution();
+      });
+
+      document.getElementById("countrySearch").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        renderCountryTable();
+      });
+
+      document.querySelectorAll("#countryTable thead th.sortable").forEach((th) => {
+        th.addEventListener("click", () => {
+          const key = th.getAttribute("data-sort");
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === "desc" ? "asc" : "desc";
+          } else {
+            state.sortKey = key;
+            state.sortDir = key === "country_name" ? "asc" : "desc";
+          }
+          renderCountryTable();
+        });
+      });
+
+      function resizeAllCharts() {
+        if (mapChart) mapChart.resize();
+        if (distChart) distChart.resize();
+        if (trendsChart) trendsChart.resize();
+      }
+      window.addEventListener("resize", resizeAllCharts);
+      window.addEventListener("orientationchange", () => setTimeout(resizeAllCharts, 200));
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => resizeAllCharts());
+        ro.observe(document.body);
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

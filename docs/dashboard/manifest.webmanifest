@@ -1,0 +1,16 @@
+{
+  "name": "Chess.com Data Analysis",
+  "short_name": "Chess Data",
+  "description": "Global Chess.com country analytics dashboard powered by Databricks, dbt, and daily public API snapshots.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0c0f",
+  "theme_color": "#0b0c0f",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

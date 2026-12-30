@@ -1,0 +1,61 @@
+version: 2
+
+seeds:
+  - name: seed_countries
+    description: >-
+      Master list of the 36 tracked countries (35 major chess/population nations plus Israel)
+      with bilingual EN/HE names, regions, ISO identifiers, and open-data 2024 population estimates.
+    config:
+      column_types:
+        country_code: string
+        iso3_code: string
+        iso_numeric: string
+        country_name_en: string
+        country_name_he: string
+        region_en: string
+        region_he: string
+        population_2024: bigint
+        population_source: string
+        flag_emoji: string
+    columns:
+      - name: country_code
+        tests:
+          - not_null
+          - unique
+      - name: iso3_code
+        tests:
+          - not_null
+          - unique
+      - name: iso_numeric
+        tests:
+          - not_null
+          - unique
+      - name: country_name_en
+        tests:
+          - not_null
+      - name: country_name_he
+        tests:
+          - not_null
+      - name: population_2024
+        tests:
+          - not_null
+
+  - name: seed_elo_buckets
+    description: Ordered 9-tier Elo rating histogram buckets used across Gold analytics marts and the dashboard.
+    config:
+      column_types:
+        bucket_order: int
+        elo_bucket: string
+        min_elo: int
+        max_elo: int
+        label_en: string
+        label_he: string
+    columns:
+      - name: elo_bucket
+        tests:
+          - not_null
+          - unique
+      - name: bucket_order
+        tests:
+          - not_null
+          - unique

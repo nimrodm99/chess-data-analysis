@@ -1,0 +1,37 @@
+country_code,iso3_code,iso_numeric,country_name_en,country_name_he,region_en,region_he,population_2024,population_source,flag_emoji
+IL,ISR,376,Israel,ישראל,Middle East,המזרח התיכון,9974000,World Bank SP.POP.TOTL / UN WPP 2024,🇮🇱
+TR,TUR,792,Turkey,טורקיה,Middle East,המזרח התיכון,85519000,World Bank SP.POP.TOTL / UN WPP 2024,🇹🇷
+US,USA,840,United States,ארצות הברית,Americas,אמריקה,340110000,World Bank SP.POP.TOTL / UN WPP 2024,🇺🇸
+CA,CAN,124,Canada,קנדה,Americas,אמריקה,41289000,World Bank SP.POP.TOTL / UN WPP 2024,🇨🇦
+MX,MEX,484,Mexico,מקסיקו,Americas,אמריקה,130861000,World Bank SP.POP.TOTL / UN WPP 2024,🇲🇽
+BR,BRA,076,Brazil,ברזיל,Americas,אמריקה,211999000,World Bank SP.POP.TOTL / UN WPP 2024,🇧🇷
+AR,ARG,032,Argentina,ארגנטינה,Americas,אמריקה,45696000,World Bank SP.POP.TOTL / UN WPP 2024,🇦🇷
+CO,COL,170,Colombia,קולומביה,Americas,אמריקה,52886000,World Bank SP.POP.TOTL / UN WPP 2024,🇨🇴
+PE,PER,604,Peru,פרו,Americas,אמריקה,34218000,World Bank SP.POP.TOTL / UN WPP 2024,🇵🇪
+GB,GBR,826,United Kingdom,בריטניה,Europe,אירופה,69138000,World Bank SP.POP.TOTL / UN WPP 2024,🇬🇧
+DE,DEU,276,Germany,גרמניה,Europe,אירופה,83511000,World Bank SP.POP.TOTL / UN WPP 2024,🇩🇪
+FR,FRA,250,France,צרפת,Europe,אירופה,68517000,World Bank SP.POP.TOTL / UN WPP 2024,🇫🇷
+ES,ESP,724,Spain,ספרד,Europe,אירופה,48807000,World Bank SP.POP.TOTL / UN WPP 2024,🇪🇸
+IT,ITA,380,Italy,איטליה,Europe,אירופה,58997000,World Bank SP.POP.TOTL / UN WPP 2024,🇮🇹
+PL,POL,616,Poland,פולין,Europe,אירופה,36559000,World Bank SP.POP.TOTL / UN WPP 2024,🇵🇱
+UA,UKR,804,Ukraine,אוקראינה,Europe,אירופה,37860000,World Bank SP.POP.TOTL / UN WPP 2024,🇺🇦
+RU,RUS,643,Russia,רוסיה,Europe,אירופה,144820000,World Bank SP.POP.TOTL / UN WPP 2024,🇷🇺
+NL,NLD,528,Netherlands,הולנד,Europe,אירופה,17994000,World Bank SP.POP.TOTL / UN WPP 2024,🇳🇱
+NO,NOR,578,Norway,נורווגיה,Europe,אירופה,5572000,World Bank SP.POP.TOTL / UN WPP 2024,🇳🇴
+SE,SWE,752,Sweden,שוודיה,Europe,אירופה,10569000,World Bank SP.POP.TOTL / UN WPP 2024,🇸🇪
+AM,ARM,051,Armenia,ארמניה,Europe,אירופה,3034000,World Bank SP.POP.TOTL / UN WPP 2024,🇦🇲
+AZ,AZE,031,Azerbaijan,אזרבייג'ן,Europe,אירופה,10203000,World Bank SP.POP.TOTL / UN WPP 2024,🇦🇿
+HU,HUN,348,Hungary,הונגריה,Europe,אירופה,9562000,World Bank SP.POP.TOTL / UN WPP 2024,🇭🇺
+IN,IND,356,India,הודו,Asia & Oceania,אסיה ואוקיאניה,1450936000,World Bank SP.POP.TOTL / UN WPP 2024,🇮🇳
+CN,CHN,156,China,סין,Asia & Oceania,אסיה ואוקיאניה,1408975000,World Bank SP.POP.TOTL / UN WPP 2024,🇨🇳
+ID,IDN,360,Indonesia,אינדונזיה,Asia & Oceania,אסיה ואוקיאניה,283488000,World Bank SP.POP.TOTL / UN WPP 2024,🇮🇩
+PH,PHL,608,Philippines,הפיליפינים,Asia & Oceania,אסיה ואוקיאניה,115844000,World Bank SP.POP.TOTL / UN WPP 2024,🇵🇭
+VN,VNM,704,Vietnam,וייטנאם,Asia & Oceania,אסיה ואוקיאניה,100988000,World Bank SP.POP.TOTL / UN WPP 2024,🇻🇳
+JP,JPN,392,Japan,יפן,Asia & Oceania,אסיה ואוקיאניה,123975000,World Bank SP.POP.TOTL / UN WPP 2024,🇯🇵
+KR,KOR,410,South Korea,דרום קוריאה,Asia & Oceania,אסיה ואוקיאניה,51751000,World Bank SP.POP.TOTL / UN WPP 2024,🇰🇷
+UZ,UZB,860,Uzbekistan,אוזבקיסטן,Asia & Oceania,אסיה ואוקיאניה,36362000,World Bank SP.POP.TOTL / UN WPP 2024,🇺🇿
+KZ,KAZ,398,Kazakhstan,קזחסטן,Asia & Oceania,אסיה ואוקיאניה,20593000,World Bank SP.POP.TOTL / UN WPP 2024,🇰🇿
+AU,AUS,036,Australia,אוסטרליה,Asia & Oceania,אסיה ואוקיאניה,27205000,World Bank SP.POP.TOTL / UN WPP 2024,🇦🇺
+EG,EGY,818,Egypt,מצרים,Africa,אפריקה,116538000,World Bank SP.POP.TOTL / UN WPP 2024,🇪🇬
+ZA,ZAF,710,South Africa,דרום אפריקה,Africa,אפריקה,64007000,World Bank SP.POP.TOTL / UN WPP 2024,🇿🇦
+NG,NGA,566,Nigeria,ניגריה,Africa,אפריקה,232679000,World Bank SP.POP.TOTL / UN WPP 2024,🇳🇬

@@ -1,0 +1,99 @@
+name: Daily Chess.com Ingestion (API -> Bronze -> dbt -> Dashboard)
+
+on:
+  schedule:
+    # Runs daily at 04:00 UTC (06:00/07:00 Israel time)
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      sample_size:
+        description: "Sampled players per country for ratings"
+        required: false
+        default: "200"
+      games_sample_size:
+        description: "Sampled players per country for rolling 30d games/day"
+        required: false
+        default: "40"
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    name: Ingest Daily Snapshot, Rebuild dbt & Update Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+      DATABRICKS_CATALOG: workspace
+      DATABRICKS_SCHEMA: chess_com_dev
+      DATABRICKS_VOLUME_NAME: raw_landing
+      CHESS_API_USER_AGENT: "chess-com-data-analysis/1.0 (github-actions-daily-ingest)"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Detect Databricks secrets
+        id: db_secrets
+        run: |
+          if [[ -n "${DATABRICKS_HOST}" && -n "${DATABRICKS_HTTP_PATH}" && -n "${DATABRICKS_TOKEN}" ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "WARNING: Databricks secrets not set. Will export dashboard directly from daily API snapshot."
+          fi
+
+      - name: Ingest daily Chess.com snapshot (and load Bronze Delta if Databricks secrets exist)
+        run: |
+          SAMPLE="${{ github.event.inputs.sample_size || '200' }}"
+          GSAMPLE="${{ github.event.inputs.games_sample_size || '40' }}"
+          if [[ "${{ steps.db_secrets.outputs.configured }}" == "true" ]]; then
+            python scripts/ingest_daily.py --sample-size "$SAMPLE" --games-sample-size "$GSAMPLE" --concurrency 1
+          else
+            python scripts/ingest_daily.py --sample-size "$SAMPLE" --games-sample-size "$GSAMPLE" --concurrency 1 --skip-databricks
+          fi
+
+      - name: Rebuild dbt models & export Gold Marts from Databricks
+        if: steps.db_secrets.outputs.configured == 'true'
+        run: |
+          cp profiles.example.yml profiles.yml
+          python scripts/run_dbt.py deps
+          python scripts/run_dbt.py source freshness
+          python scripts/run_dbt.py build
+          python scripts/build_dashboards.py --source databricks
+
+      - name: Export Dashboard Marts locally (Databricks secrets not yet configured)
+        if: steps.db_secrets.outputs.configured != 'true'
+        run: |
+          python scripts/build_dashboards.py --source local
+
+      - name: Run mandatory dashboard regression checks before publishing
+        run: |
+          pytest scripts/tests/test_dashboard_regression.py -v
+
+      - name: Commit & push updated dashboard data if changed
+        run: |
+          if git diff --quiet docs/dashboard/data/chess_marts.js docs/dashboard/data/chess_marts.json; then
+            echo "No changes in dashboard data — skipping commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/dashboard/data/chess_marts.js docs/dashboard/data/chess_marts.json sql/chess_com_dashboard.lvdash.json
+            git commit -m "chore(data): daily Chess.com snapshot refresh [skip ci]"
+            git push
+          fi

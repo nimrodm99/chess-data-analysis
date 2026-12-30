@@ -1,0 +1,69 @@
+version: 2
+
+sources:
+  - name: chess_bronze
+    description: >-
+      Immutable Bronze Delta tables loaded daily from the free public Chess.com API
+      (https://api.chess.com/pub/). All raw columns are stored as STRING for lossless ingestion.
+    database: "{{ target.catalog }}"
+    schema: "{{ target.schema }}"
+    config:
+      loaded_at_field: _ingested_at
+      freshness:
+        warn_after: { count: 36, period: hour }
+        error_after: { count: 72, period: hour }
+    tables:
+      - name: bronze_country_player_lists
+        description: >-
+          Daily snapshot of country player-list counts returned by /pub/country/{code}/players
+          (capped at 10,000 usernames per country by Chess.com).
+        columns:
+          - name: snapshot_date
+          - name: country_code
+          - name: api_listed_players
+          - name: is_capped_10k
+          - name: api_status
+          - name: _ingested_at
+          - name: _file_sha256
+
+      - name: bronze_player_ratings
+        description: >-
+          Daily sampled player Rapid, Blitz, and Bullet statistics from /pub/player/{username}/stats.
+        columns:
+          - name: snapshot_date
+          - name: country_code
+          - name: username
+          - name: rapid_rating
+          - name: blitz_rating
+          - name: bullet_rating
+          - name: _ingested_at
+          - name: _file_sha256
+
+      - name: bronze_player_games_activity
+        description: >-
+          Unbiased rolling 30-day game activity per sampled player (including 0-game players)
+          derived from /pub/player/{username}/games/{YYYY}/{MM}.
+        columns:
+          - name: snapshot_date
+          - name: country_code
+          - name: username
+          - name: games_30d_rapid
+          - name: games_30d_blitz
+          - name: games_30d_bullet
+          - name: games_30d_total
+          - name: _ingested_at
+          - name: _file_sha256
+
+      - name: bronze_player_recent_games
+        description: >-
+          Recent individual games fetched from /pub/player/{username}/games/{YYYY}/{MM}
+          for auditing and time-class verification.
+        columns:
+          - name: snapshot_date
+          - name: country_code
+          - name: username
+          - name: game_url
+          - name: time_class
+          - name: end_time_epoch
+          - name: _ingested_at
+          - name: _file_sha256
