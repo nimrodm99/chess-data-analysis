@@ -5,6 +5,6 @@
  * Security (see supabase/schema.sql). Never put service_role keys or secrets here.
  */
 window.TRAINER_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://ojvnwivpgysfyppdlgmw.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_MSqp9ck6rxLYyTUvpmi4_w_nyh61-Ht"
 };
