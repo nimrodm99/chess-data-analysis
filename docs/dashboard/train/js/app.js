@@ -276,6 +276,7 @@
       ui.modeBadge.textContent = t("modeSynced", { email: cloud.user.email || "Account" });
       ui.modeBadge.className = "pill good";
       ui.accountBtn.textContent = t("btnAccount");
+      ui.accountBtn.className = "btn sm";
       ui.accountSignInBtn.style.display = "none";
       ui.accountSignOutBtn.style.display = "inline-flex";
       ui.accountModalBody.textContent = t("accountBodySignedIn");
@@ -283,6 +284,7 @@
       ui.modeBadge.textContent = t("modeGuest");
       ui.modeBadge.className = "pill neutral";
       ui.accountBtn.textContent = t("btnSignInSync");
+      ui.accountBtn.className = "btn sm btn-sync-cta";
       ui.accountSignInBtn.style.display = "inline-flex";
       ui.accountSignOutBtn.style.display = "none";
       ui.accountModalBody.textContent = t("accountBodyConfigured");
@@ -290,6 +292,7 @@
       ui.modeBadge.textContent = t("modeGuest");
       ui.modeBadge.className = "pill neutral";
       ui.accountBtn.textContent = t("btnCloudSync");
+      ui.accountBtn.className = "btn sm";
       ui.accountSignInBtn.style.display = "none";
       ui.accountSignOutBtn.style.display = "none";
       ui.accountModalBody.textContent = t("accountBodyGuestOnly");
