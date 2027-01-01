@@ -68,6 +68,7 @@
   let currentPuzzleResolved = false;
   let lastExplainMode = null; // null | "mistake" | "best"
   let hintLevel = 0;
+  let sessionDoneKeys = new Set();
 
   const engine = new StockfishEngine();
   const cloud = new SupabaseSync();
@@ -369,13 +370,16 @@
       color: currentPuzzle.playerColor === "w" ? t("colorWhite") : t("colorBlack")
     });
     ui.puzzleMeta.className = "puzzle-meta-row puzzle-opponent-bar visible";
+    const keyTag = currentPuzzle.puzzleKey
+      ? ` · <span dir="ltr" style="opacity:0.68;font-family:monospace;font-size:0.74rem">${escapeHtml(currentPuzzle.puzzleKey)}</span>`
+      : "";
     ui.puzzleMeta.innerHTML =
       `<span>${t("gameVsMeta", {
         opp: `<span dir="ltr">${escapeHtml(currentPuzzle.opponent || "?")}</span>`,
         oppRating: `<span dir="ltr">${escapeHtml(currentPuzzle.opponentRating || "?")}</span>`,
         date: `<span dir="ltr">${escapeHtml(currentPuzzle.date)}</span>`,
         tc: escapeHtml(tcLabel(currentPuzzle.timeClass))
-      })}</span>` +
+      })}${keyTag}</span>` +
       `<a href="${escapeHtml(currentPuzzle.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("viewOriginalGame")}</a>`;
   }
 
@@ -384,7 +388,12 @@
     if (!currentPuzzle) {
       ui.puzzleSeverityPill.textContent = t("pillReady");
       ui.puzzleSeverityPill.className = "pill neutral";
-      ui.puzzlePrompt.innerHTML = state.analyzedGameUrls.length > 0 ? t("promptNoneFound") : t("promptEmpty");
+      const totalSavedPuzzles = Object.keys(state.puzzles || {}).length;
+      if (totalSavedPuzzles > 0) {
+        ui.puzzlePrompt.innerHTML = t("promptAllCaughtUp");
+      } else {
+        ui.puzzlePrompt.innerHTML = state.analyzedGameUrls.length > 0 ? t("promptNoneFound") : t("promptEmpty");
+      }
       ui.puzzleMeta.className = "puzzle-meta-row puzzle-opponent-bar";
       ui.puzzleMeta.innerHTML = "";
       setFeedback(t("fbWaiting"), "");
@@ -416,7 +425,9 @@
   }
 
   function loadNextPuzzle() {
-    const queue = TrainerStorage.getPuzzleQueue(state, ui.showRetiredCheck.checked);
+    const queue = TrainerStorage.getPuzzleQueue(state, ui.showRetiredCheck.checked, {
+      excludeKeys: Array.from(sessionDoneKeys)
+    });
     if (!queue.length) {
       currentPuzzle = null;
       renderCurrentPuzzle();
@@ -468,6 +479,7 @@
 
     if (isCorrect) {
       currentPuzzleResolved = true;
+      sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
       board.setPosition(testGame.fen(), currentPuzzle.playerColor, { [fromSq]: "hl-best", [toSq]: "hl-best" });
       board.setInteractive(false);
       const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
@@ -524,10 +536,15 @@
 
     try {
       await ensureEngineReady();
+      const existingKeys = new Set([
+        ...Object.keys(state.puzzles || {}),
+        ...(state.solvedPuzzleKeys || [])
+      ]);
       const summary = await PuzzleGenerator.scanGamesForPuzzles(unanalyzed, engine, {
         batchSize: PuzzleGenerator.DEFAULT_BATCH_SIZE,
         depth: 10,
         movetime: 130,
+        existingKeys,
         shouldStop: () => stopRequested,
         onProgress: (p) => {
           const pct = Math.round((p.gamesDone / Math.max(p.gamesTotal, 1)) * 100);
@@ -612,6 +629,7 @@
     }
 
     currentPuzzle = null;
+    sessionDoneKeys = new Set();
     renderStatsAndGamification();
     loadNextPuzzle();
     showStatus(t("statusLoadingArchives", { user: nickname }), "info");
@@ -697,6 +715,7 @@
   ui.solutionBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     currentPuzzleResolved = true;
+    sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     const g = new Chess(currentPuzzle.fen);
     g.move({
       from: currentPuzzle.bestFrom,
@@ -713,7 +732,10 @@
   });
 
   ui.nextBtn.addEventListener("click", () => loadNextPuzzle());
-  ui.showRetiredCheck.addEventListener("change", () => loadNextPuzzle());
+  ui.showRetiredCheck.addEventListener("change", () => {
+    if (ui.showRetiredCheck.checked) sessionDoneKeys.clear();
+    loadNextPuzzle();
+  });
 
   ui.toggleRatingLine.addEventListener("change", (e) => {
     chart.showRating = e.target.checked;

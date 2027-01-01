@@ -44,6 +44,8 @@
     const onPuzzle = (opts && opts.onPuzzle) || function () {};
     const onGameDone = (opts && opts.onGameDone) || function () {};
     const shouldStop = (opts && opts.shouldStop) || function () { return false; };
+    const existingKeys = new Set((opts && opts.existingKeys) || []);
+    const batchSeenKeys = new Set();
     const batchSize = Math.max(1, Number((opts && opts.batchSize) || DEFAULT_BATCH_SIZE));
     const depth = Number((opts && opts.depth) || 10);
     const movetime = Number((opts && opts.movetime) || 130);
@@ -81,6 +83,7 @@
       let gameBlunders = 0;
       let gamePuzzles = 0;
       let prevMove = null;
+      const seenBestUci = new Set();
 
       for (let ply = 0; ply < history.length; ply++) {
         if (shouldStop()) break;
@@ -150,6 +153,23 @@
                   : (evalDrop >= MISTAKE_DROP_CP ? "mistake" : null);
 
                 if (severity) {
+                  // Deduplicate repeated tactical motifs inside the same game
+                  if (seenBestUci.has(best.bestMoveUci)) {
+                    replay.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+                    prevMove = mv;
+                    continue;
+                  }
+                  const puzzleKey = (global.TrainerStorage && global.TrainerStorage.computePuzzleKey)
+                    ? global.TrainerStorage.computePuzzleKey(fenBefore, playedUci, best.bestMoveUci)
+                    : `${game.url}#${ply}`;
+                  if (existingKeys.has(puzzleKey) || batchSeenKeys.has(puzzleKey)) {
+                    replay.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+                    prevMove = mv;
+                    continue;
+                  }
+                  seenBestUci.add(best.bestMoveUci);
+                  batchSeenKeys.add(puzzleKey);
+
                   const bestPvUci = Array.isArray(best.pv) ? best.pv.slice(0, 5) : [best.bestMoveUci];
                   let mistakeReason = { he: "", en: "" };
                   let bestReason = { he: "", en: "" };
@@ -179,7 +199,8 @@
                   }
 
                   const puzzle = {
-                    id: `${game.url}#${ply}`,
+                    id: puzzleKey,
+                    puzzleKey,
                     gameUrl: game.url,
                     endTime: game.endTime,
                     date: new Date(game.endTime * 1000).toISOString().slice(0, 10),

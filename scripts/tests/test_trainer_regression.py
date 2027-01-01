@@ -93,6 +93,12 @@ def test_trainer_i18n_parity_and_explainer_present() -> None:
     assert mistake_fn is not None
     assert "${bestSan}" not in mistake_fn.group(0), "explainMistake must not reveal bestSan!"
 
+    # Canonical unique puzzle key & non-repetition
+    storage_js = (TRAIN_DIR / "js" / "storage.js").read_text(encoding="utf-8")
+    assert "computePuzzleKey" in storage_js
+    assert "solvedPuzzleKeys" in storage_js
+    assert "promptAllCaughtUp" in i18n_js
+
 
 def test_supabase_schema_enforces_rls_on_all_tables() -> None:
     assert SUPABASE_SQL.exists(), "Missing supabase/schema.sql"

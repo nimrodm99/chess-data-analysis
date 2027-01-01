@@ -6,6 +6,18 @@
 
   const STORE_PREFIX = "trainer_state_v1:";
 
+  // Deterministic 32-bit FNV-1a hex fingerprint for canonical puzzle deduplication
+  function computePuzzleKey(fen, playedUci, bestUci) {
+    const fen4 = String(fen || "").trim().split(/\s+/).slice(0, 4).join(" ");
+    const raw = `${fen4}|${String(playedUci || "").trim().toLowerCase()}|${String(bestUci || "").trim().toLowerCase()}`;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return "pz_" + ((h >>> 0).toString(16).padStart(8, "0"));
+  }
+
   const BADGE_DEFS = [
     { id: "first_solve", icon: "♙", name: "First Breakthrough", desc: "Solve 1 puzzle", test: (s) => s.totalSolved >= 1 },
     { id: "solved_10", icon: "♘", name: "Tactician I", desc: "Solve 10 puzzles", test: (s) => s.totalSolved >= 10 },
@@ -28,7 +40,8 @@
       analyzedGameUrls: [],
       blunderFreeGameUrls: [],
       blunderFreeGames: 0,
-      puzzles: {}, // keyed by puzzle id: `${gameUrl}#${ply}`
+      solvedPuzzleKeys: [],
+      puzzles: {}, // keyed by canonical puzzleKey (fen4|playedUci|bestUci)
       history: [], // recent attempts [{id, date, solved, playedSan, bestSan, severity, gameUrl}]
       dailySnapshots: {}, // date -> {date, solvedToday, cumulativeSolved, ratings:{rapid,blitz,bullet}}
       totalSolved: 0,
@@ -47,10 +60,43 @@
     out.username = String(out.username || username || "").trim().toLowerCase();
     if (!Array.isArray(out.analyzedGameUrls)) out.analyzedGameUrls = [];
     if (!Array.isArray(out.blunderFreeGameUrls)) out.blunderFreeGameUrls = [];
+    if (!Array.isArray(out.solvedPuzzleKeys)) out.solvedPuzzleKeys = [];
     if (!out.puzzles || typeof out.puzzles !== "object") out.puzzles = {};
     if (!Array.isArray(out.history)) out.history = [];
     if (!out.dailySnapshots || typeof out.dailySnapshots !== "object") out.dailySnapshots = {};
     if (!Array.isArray(out.badges)) out.badges = [];
+
+    // Migrate & deduplicate legacy puzzles by canonical puzzleKey
+    const solvedSet = new Set(out.solvedPuzzleKeys);
+    const deduped = {};
+    for (const p of Object.values(out.puzzles)) {
+      if (!p || typeof p !== "object") continue;
+      const pKey = p.puzzleKey || (p.fen && p.playedUci && p.bestUci
+        ? computePuzzleKey(p.fen, p.playedUci, p.bestUci)
+        : String(p.id || ""));
+      if (!pKey) continue;
+      const normalized = Object.assign({}, p, { id: pKey, puzzleKey: pKey });
+      if ((normalized.correctStreak || 0) >= 1 || normalized.retired) solvedSet.add(pKey);
+      const prev = deduped[pKey];
+      if (!prev) {
+        deduped[pKey] = normalized;
+      } else {
+        const keepNew =
+          (normalized.retired && !prev.retired) ||
+          ((normalized.correctStreak || 0) > (prev.correctStreak || 0)) ||
+          ((normalized.attempts || 0) > (prev.attempts || 0));
+        const winner = keepNew ? normalized : prev;
+        const loser = keepNew ? prev : normalized;
+        deduped[pKey] = Object.assign({}, loser, winner, {
+          correctStreak: Math.max(prev.correctStreak || 0, normalized.correctStreak || 0),
+          wrongCount: Math.max(prev.wrongCount || 0, normalized.wrongCount || 0),
+          attempts: Math.max(prev.attempts || 0, normalized.attempts || 0),
+          retired: Boolean(prev.retired || normalized.retired)
+        });
+      }
+    }
+    out.puzzles = deduped;
+    out.solvedPuzzleKeys = Array.from(solvedSet);
     out.blunderFreeGames = Math.max(Number(out.blunderFreeGames || 0), out.blunderFreeGameUrls.length);
     return out;
   }
@@ -152,26 +198,35 @@
   }
 
   function addPuzzle(state, puzzle) {
-    const existing = state.puzzles[puzzle.id];
+    const pKey = puzzle.puzzleKey || (puzzle.fen && puzzle.playedUci && puzzle.bestUci
+      ? computePuzzleKey(puzzle.fen, puzzle.playedUci, puzzle.bestUci)
+      : String(puzzle.id || ""));
+    if (!pKey) return null;
+    const existing = state.puzzles[pKey];
     if (existing) return existing;
-    state.puzzles[puzzle.id] = Object.assign(
+
+    const alreadySolved = Array.isArray(state.solvedPuzzleKeys) && state.solvedPuzzleKeys.includes(pKey);
+    state.puzzles[pKey] = Object.assign(
       {
-        correctStreak: 0,
+        correctStreak: alreadySolved ? 1 : 0,
         wrongCount: 0,
-        attempts: 0,
-        retired: false,
+        attempts: alreadySolved ? 1 : 0,
+        retired: alreadySolved,
         lastAttemptDate: null,
         nextReviewAfter: 0
       },
-      puzzle
+      puzzle,
+      { id: pKey, puzzleKey: pKey }
     );
-    return state.puzzles[puzzle.id];
+    return state.puzzles[pKey];
   }
 
   function recordAttempt(state, puzzleId, isCorrect) {
     const p = state.puzzles[puzzleId];
     if (!p) return null;
     const today = todayUtc();
+    const pKey = p.puzzleKey || p.id;
+    if (!Array.isArray(state.solvedPuzzleKeys)) state.solvedPuzzleKeys = [];
 
     p.attempts = Number(p.attempts || 0) + 1;
     p.lastAttemptDate = today;
@@ -188,11 +243,12 @@
 
     if (isCorrect) {
       p.correctStreak = Number(p.correctStreak || 0) + 1;
-      // Spaced repetition-lite: retire after 2 correct solves
+      if (!state.solvedPuzzleKeys.includes(pKey)) state.solvedPuzzleKeys.push(pKey);
+      // Spaced repetition-lite: 12h cooldown after 1st solve; retire permanently after 2nd solve
       if (p.correctStreak >= 2) {
         p.retired = true;
       } else {
-        p.nextReviewAfter = Date.now() + 2 * 60 * 60 * 1000;
+        p.nextReviewAfter = Date.now() + 12 * 60 * 60 * 1000;
       }
       state.totalSolved = Number(state.totalSolved || 0) + 1;
       state.dailySnapshots[today].solvedToday = Number(state.dailySnapshots[today].solvedToday || 0) + 1;
@@ -200,12 +256,12 @@
       p.correctStreak = 0;
       p.retired = false;
       p.wrongCount = Number(p.wrongCount || 0) + 1;
-      // Re-queue wrong puzzles sooner (later session)
-      p.nextReviewAfter = Date.now() + 10 * 60 * 1000;
+      // Re-queue wrong puzzles for a later session (15m cooldown)
+      p.nextReviewAfter = Date.now() + 15 * 60 * 1000;
     }
 
     state.history.unshift({
-      id: puzzleId,
+      id: pKey,
       date: today,
       solved: Boolean(isCorrect),
       severity: p.severity,
@@ -221,9 +277,22 @@
     return { puzzle: p, newlyEarned };
   }
 
-  function getPuzzleQueue(state, includeRetired) {
-    const all = Object.values(state.puzzles || {});
-    if (!all.length) return [];
+  function getPuzzleQueue(state, includeRetired, options) {
+    const allRaw = Object.values(state.puzzles || {});
+    if (!allRaw.length) return [];
+
+    // Deduplicate strictly by canonical puzzleKey
+    const seen = new Set();
+    const all = [];
+    for (const p of allRaw) {
+      const k = p.puzzleKey || p.id;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      all.push(p);
+    }
+
+    const now = (options && options.now) || Date.now();
+    const excludeKeys = new Set((options && options.excludeKeys) || []);
 
     // Prefer blunders; fall back to mistakes if fewer than 5 blunders exist
     const blunders = all.filter((p) => p.severity === "blunder");
@@ -231,11 +300,21 @@
       ? blunders.concat(all.filter((p) => p.severity === "mistake"))
       : all;
 
-    const filtered = includeRetired ? pool : pool.filter((p) => !p.retired);
-    const list = filtered.length ? filtered : pool;
+    let list;
+    if (includeRetired) {
+      list = pool.slice();
+    } else {
+      // Strict non-repetition: never re-serve retired, cooldown-locked, or solved-this-session puzzles
+      list = pool.filter((p) => {
+        const k = p.puzzleKey || p.id;
+        if (p.retired) return false;
+        if (excludeKeys.has(k)) return false;
+        if ((p.correctStreak || 0) >= 1 && Number(p.nextReviewAfter || 0) > now) return false;
+        return true;
+      });
+    }
 
     return list.sort((a, b) => {
-      // Unseen & previously-wrong puzzles first; retired last
       if (Boolean(a.retired) !== Boolean(b.retired)) return a.retired ? 1 : -1;
       if (a.severity !== b.severity) return a.severity === "blunder" ? -1 : 1;
       if ((a.wrongCount || 0) !== (b.wrongCount || 0)) return (b.wrongCount || 0) - (a.wrongCount || 0);
@@ -297,6 +376,7 @@
     });
     merged.history = combinedHist.slice(0, 200);
     merged.badges = Array.from(new Set([...cloud.badges, ...guest.badges]));
+    merged.solvedPuzzleKeys = Array.from(new Set([...(cloud.solvedPuzzleKeys || []), ...(guest.solvedPuzzleKeys || [])]));
     merged.longestStreak = Math.max(cloud.longestStreak || 0, guest.longestStreak || 0);
     recomputeStreaksAndSnapshots(merged);
     return merged;
@@ -304,6 +384,7 @@
 
   global.TrainerStorage = {
     BADGE_DEFS,
+    computePuzzleKey,
     todayUtc,
     createEmptyState,
     loadState,
