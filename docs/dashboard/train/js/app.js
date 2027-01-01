@@ -22,6 +22,7 @@
     progressFill: document.getElementById("progressFill"),
     statusBanner: document.getElementById("statusBanner"),
     boardContainer: document.getElementById("boardContainer"),
+    puzzleSolvedPill: document.getElementById("puzzleSolvedPill"),
     puzzleStepsPill: document.getElementById("puzzleStepsPill"),
     puzzleSeverityPill: document.getElementById("puzzleSeverityPill"),
     puzzlePrompt: document.getElementById("puzzlePrompt"),
@@ -393,8 +394,27 @@
     return "";
   }
 
+  function updateSolvedPill() {
+    if (!ui.puzzleSolvedPill) return;
+    if (!currentPuzzle) {
+      ui.puzzleSolvedPill.classList.add("hidden");
+      return;
+    }
+    const streak = Number(currentPuzzle.correctStreak || 0);
+    if (currentPuzzle.retired || streak >= 2) {
+      ui.puzzleSolvedPill.textContent = t("pillSolvedRetired");
+      ui.puzzleSolvedPill.classList.remove("hidden");
+    } else if (streak === 1) {
+      ui.puzzleSolvedPill.textContent = t("pillSolvedOnce");
+      ui.puzzleSolvedPill.classList.remove("hidden");
+    } else {
+      ui.puzzleSolvedPill.classList.add("hidden");
+    }
+  }
+
   function renderPuzzleText() {
     if (!currentPuzzle) return;
+    updateSolvedPill();
     const sevLabel = severityLabel(currentPuzzle.severity);
     ui.puzzleSeverityPill.textContent = t("pillMove", { sev: sevLabel, num: currentPuzzle.moveNumber });
     ui.puzzleSeverityPill.className = `pill ${severityPillClass(currentPuzzle.severity)}`;
@@ -462,6 +482,7 @@
       currentBoardFen = "";
       totalPlayerSteps = 1;
       currentStepNum = 1;
+      updateSolvedPill();
       updateStepPill();
       ui.puzzleSeverityPill.textContent = t("pillReady");
       ui.puzzleSeverityPill.className = "pill neutral";
@@ -679,6 +700,7 @@
       if (wasClean) {
         const result = TrainerStorage.recordAttempt(state, currentPuzzle.id, true);
         await maybeSyncCloud();
+        updateSolvedPill();
         sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
         const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
         const badgeNote = result && result.newlyEarned.length
@@ -697,6 +719,7 @@
       if (wasClean) {
         TrainerStorage.recordAttempt(state, currentPuzzle.id, false);
         await maybeSyncCloud();
+        updateSolvedPill();
       }
       board.setHighlights({ [fromSq]: "hl-mistake", [toSq]: "hl-mistake" }, []);
       setFeedback(t("fbWrong", { san: mv.san }), "wrong");
