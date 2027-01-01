@@ -2,6 +2,12 @@
 (function (global) {
   "use strict";
 
+  let earlyDeferredPrompt = null;
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    earlyDeferredPrompt = e;
+  });
+
   global.initPwaInstall = function initPwaInstall(opts) {
     const swPath = (opts && opts.swPath) || "./sw.js";
     const getText = (opts && opts.getText) || function (k) { return k; };
@@ -20,7 +26,8 @@
       (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
       window.navigator.standalone === true;
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    let deferredPrompt = null;
+    let deferredPrompt = earlyDeferredPrompt;
+    earlyDeferredPrompt = null;
 
     if (isStandalone) {
       installBtn.classList.add("hidden");
@@ -43,9 +50,15 @@
     installBtn.addEventListener("click", async () => {
       if (deferredPrompt) {
         deferredPrompt.prompt();
-        try { await deferredPrompt.userChoice; } catch (_e) {}
+        let outcome = null;
+        try {
+          const choice = await deferredPrompt.userChoice;
+          outcome = choice && choice.outcome;
+        } catch (_e) {}
         deferredPrompt = null;
-        installBtn.classList.add("hidden");
+        if (outcome === "accepted") {
+          installBtn.classList.add("hidden");
+        }
         return;
       }
       if (installHint && installHintText) {

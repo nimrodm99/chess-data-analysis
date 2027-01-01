@@ -857,6 +857,9 @@
   }
 
   (async function init() {
+    if (window.initPwaInstall) {
+      window.initPwaInstall({ swPath: "../sw.js", getText: (k) => t(k) });
+    }
     const lastUser = localStorage.getItem("trainer_last_username");
     if (lastUser) {
       ui.nicknameInput.value = lastUser;
@@ -877,9 +880,6 @@
     loadNextPuzzle();
     if (cloud.configured && cloud.user) {
       await syncSignedInAccount();
-    }
-    if (window.initPwaInstall) {
-      window.initPwaInstall({ swPath: "../sw.js", getText: (k) => t(k) });
     }
   })();
 
