@@ -22,8 +22,19 @@ create table if not exists public.trainer_profiles (
     blunder_free_games integer not null default 0,
     daily_goal integer not null default 5,
     last_seen_end_time bigint not null default 0,
+    analyzed_game_urls jsonb not null default '[]'::jsonb,
+    solved_puzzle_keys jsonb not null default '[]'::jsonb,
+    recent_history jsonb not null default '[]'::jsonb,
     updated_at timestamptz not null default now()
 );
+
+-- Idempotent column migrations for existing deployments
+alter table public.trainer_profiles
+    add column if not exists analyzed_game_urls jsonb not null default '[]'::jsonb;
+alter table public.trainer_profiles
+    add column if not exists solved_puzzle_keys jsonb not null default '[]'::jsonb;
+alter table public.trainer_profiles
+    add column if not exists recent_history jsonb not null default '[]'::jsonb;
 
 create table if not exists public.trainer_puzzles (
     user_id uuid not null references auth.users(id) on delete cascade,

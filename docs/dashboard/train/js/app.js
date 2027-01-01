@@ -766,19 +766,62 @@
   });
 
   // Boot
-  (async function init() {
+  let cloudSyncInFlight = false;
+
+  async function syncSignedInAccount() {
+    if (!cloud.configured || !cloud.user || cloudSyncInFlight) return;
+    cloudSyncInFlight = true;
     try {
-      await cloud.init();
+      let nick = String(ui.nicknameInput.value || "").trim().toLowerCase()
+        || String(localStorage.getItem("trainer_last_username") || "").trim().toLowerCase();
+      if (!nick) {
+        nick = await cloud.getSavedChessUsername();
+      }
+      if (!nick) return;
+
+      ui.nicknameInput.value = nick;
+      localStorage.setItem("trainer_last_username", nick);
+      const localState = TrainerStorage.loadState(nick);
+      const cloudState = await cloud.loadCloudState(nick);
+      if (cloudState) {
+        state = TrainerStorage.mergeStates(localState, cloudState);
+        TrainerStorage.saveState(state);
+        await cloud.pushState(state);
+      } else {
+        state = localState;
+      }
+      updateAccountUi();
+      renderStatsAndGamification();
+      loadNextPuzzle();
     } catch (_err) {
-      // Guest mode always works
+      // Keep localStorage usable even if cloud sync fails temporarily
+    } finally {
+      cloudSyncInFlight = false;
     }
+  }
+
+  (async function init() {
     const lastUser = localStorage.getItem("trainer_last_username");
     if (lastUser) {
       ui.nicknameInput.value = lastUser;
       state = TrainerStorage.loadState(lastUser);
     }
+    try {
+      await cloud.init();
+      cloud.onAuthChange(async (event) => {
+        updateAccountUi();
+        if (event === "SIGNED_IN") {
+          await syncSignedInAccount();
+        }
+      });
+    } catch (_err) {
+      // Guest mode always works
+    }
     applyLocaleAndTheme();
     loadNextPuzzle();
+    if (cloud.configured && cloud.user) {
+      await syncSignedInAccount();
+    }
     if (window.initPwaInstall) {
       window.initPwaInstall({ swPath: "../sw.js", getText: (k) => t(k) });
     }

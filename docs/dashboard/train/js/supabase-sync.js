@@ -34,6 +34,31 @@
       return this.user;
     }
 
+    onAuthChange(cb) {
+      if (!this.client || typeof cb !== "function") return null;
+      const { data } = this.client.auth.onAuthStateChange((event, session) => {
+        this.user = (session && session.user) || null;
+        cb(event, this.user);
+      });
+      return data && data.subscription ? data.subscription : null;
+    }
+
+    async getSavedChessUsername() {
+      if (!this.client || !this.user) return "";
+      const { data, error } = await this.client
+        .from("trainer_profiles")
+        .select("chess_username")
+        .eq("user_id", this.user.id)
+        .maybeSingle();
+      if (error) {
+        console.warn("Supabase getSavedChessUsername failed:", error);
+        return "";
+      }
+      return data && data.chess_username
+        ? String(data.chess_username).trim().toLowerCase()
+        : "";
+    }
+
     _loadSdk() {
       if (global.supabase && global.supabase.createClient) return Promise.resolve();
       return new Promise((resolve, reject) => {
@@ -50,7 +75,7 @@
       if (!this.client) throw new Error("Supabase is not configured.");
       const { error } = await this.client.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.href.split("#")[0] }
+        options: { redirectTo: window.location.origin + window.location.pathname }
       });
       if (error) throw error;
     }
@@ -73,6 +98,11 @@
         this.client.from("trainer_badges").select("*").eq("user_id", uid)
       ]);
 
+      if (profRes.error) console.warn("Supabase load trainer_profiles error:", profRes.error);
+      if (puzRes.error) console.warn("Supabase load trainer_puzzles error:", puzRes.error);
+      if (snapRes.error) console.warn("Supabase load trainer_daily_snapshots error:", snapRes.error);
+      if (badgeRes.error) console.warn("Supabase load trainer_badges error:", badgeRes.error);
+
       const state = global.TrainerStorage.createEmptyState(uname);
       if (profRes.data) {
         state.totalSolved = Number(profRes.data.total_solved || 0);
@@ -82,6 +112,15 @@
         state.blunderFreeGames = Number(profRes.data.blunder_free_games || 0);
         state.dailyGoal = Number(profRes.data.daily_goal || 5);
         state.lastSeenEndTime = Number(profRes.data.last_seen_end_time || 0);
+        state.analyzedGameUrls = Array.isArray(profRes.data.analyzed_game_urls)
+          ? profRes.data.analyzed_game_urls
+          : [];
+        state.solvedPuzzleKeys = Array.isArray(profRes.data.solved_puzzle_keys)
+          ? profRes.data.solved_puzzle_keys
+          : [];
+        state.history = Array.isArray(profRes.data.recent_history)
+          ? profRes.data.recent_history
+          : [];
       }
 
       if (Array.isArray(puzRes.data)) {
@@ -117,18 +156,28 @@
       const uid = this.user.id;
       const uname = state.username;
 
-      await this.client.from("trainer_profiles").upsert({
-        user_id: uid,
-        chess_username: uname,
-        total_solved: state.totalSolved,
-        total_attempts: state.totalAttempts,
-        current_streak: state.currentStreak,
-        longest_streak: state.longestStreak,
-        blunder_free_games: state.blunderFreeGames,
-        daily_goal: state.dailyGoal,
-        last_seen_end_time: state.lastSeenEndTime,
-        updated_at: new Date().toISOString()
-      });
+      const { error: profErr } = await this.client.from("trainer_profiles").upsert(
+        {
+          user_id: uid,
+          chess_username: uname,
+          total_solved: state.totalSolved,
+          total_attempts: state.totalAttempts,
+          current_streak: state.currentStreak,
+          longest_streak: state.longestStreak,
+          blunder_free_games: state.blunderFreeGames,
+          daily_goal: state.dailyGoal,
+          last_seen_end_time: state.lastSeenEndTime,
+          analyzed_game_urls: Array.isArray(state.analyzedGameUrls) ? state.analyzedGameUrls.slice(-1000) : [],
+          solved_puzzle_keys: Array.isArray(state.solvedPuzzleKeys) ? state.solvedPuzzleKeys.slice(-2000) : [],
+          recent_history: Array.isArray(state.history) ? state.history.slice(0, 200) : [],
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "user_id" }
+      );
+      if (profErr) {
+        console.warn("Supabase upsert trainer_profiles error:", profErr);
+        throw profErr;
+      }
 
       const puzzleRows = Object.values(state.puzzles).slice(0, 500).map((p) => ({
         user_id: uid,
@@ -143,7 +192,13 @@
         updated_at: new Date().toISOString()
       }));
       if (puzzleRows.length) {
-        await this.client.from("trainer_puzzles").upsert(puzzleRows);
+        const { error: puzErr } = await this.client
+          .from("trainer_puzzles")
+          .upsert(puzzleRows, { onConflict: "user_id,puzzle_id" });
+        if (puzErr) {
+          console.warn("Supabase upsert trainer_puzzles error:", puzErr);
+          throw puzErr;
+        }
       }
 
       const snapRows = Object.values(state.dailySnapshots).map((s) => ({
@@ -155,7 +210,13 @@
         ratings: s.ratings || {}
       }));
       if (snapRows.length) {
-        await this.client.from("trainer_daily_snapshots").upsert(snapRows);
+        const { error: snapErr } = await this.client
+          .from("trainer_daily_snapshots")
+          .upsert(snapRows, { onConflict: "user_id,chess_username,snapshot_date" });
+        if (snapErr) {
+          console.warn("Supabase upsert trainer_daily_snapshots error:", snapErr);
+          throw snapErr;
+        }
       }
 
       const badgeRows = (state.badges || []).map((id) => ({
@@ -163,7 +224,13 @@
         badge_id: id
       }));
       if (badgeRows.length) {
-        await this.client.from("trainer_badges").upsert(badgeRows);
+        const { error: badgeErr } = await this.client
+          .from("trainer_badges")
+          .upsert(badgeRows, { onConflict: "user_id,badge_id" });
+        if (badgeErr) {
+          console.warn("Supabase upsert trainer_badges error:", badgeErr);
+          throw badgeErr;
+        }
       }
       return true;
     }
