@@ -14,6 +14,7 @@
       this.showRating = true;
       this.showPuzzles = true;
       this.timeClass = "rapid";
+      this.lang = "en";
       window.addEventListener("resize", () => this.resize());
       window.addEventListener("orientationchange", () => setTimeout(() => this.resize(), 180));
     }
@@ -35,9 +36,16 @@
       return null;
     }
 
-    render(state) {
+    render(state, lang) {
       if (!global.echarts || !this.container) return;
+      if (lang) this.lang = lang;
       if (!this.chart) this.chart = global.echarts.init(this.container);
+      const dict = (global.TRAINER_I18N && global.TRAINER_I18N[this.lang]) || (global.TRAINER_I18N && global.TRAINER_I18N.en) || {};
+      const ratingAxisLbl = dict.chartAxisRating || "Rating (Elo)";
+      const puzzlesAxisLbl = dict.chartAxisPuzzles || "Puzzles Solved";
+      const ratingSeriesName = (dict.chartSeriesRating || "Chess.com Rating ({tc})").replace("{tc}", this.timeClass.toUpperCase());
+      const puzzlesSeriesName = dict.chartSeriesPuzzles || "Cumulative Puzzles Solved";
+      const noDataLbl = dict.chartNoData || "No data yet";
 
       const snaps = (state && state.dailySnapshots) || {};
       const dates = Object.keys(snaps).sort();
@@ -68,7 +76,7 @@
       const series = [];
       if (this.showRating) {
         series.push({
-          name: `Chess.com Rating (${this.timeClass.toUpperCase()})`,
+          name: ratingSeriesName,
           type: "line",
           yAxisIndex: 0,
           smooth: true,
@@ -81,7 +89,7 @@
       }
       if (this.showPuzzles) {
         series.push({
-          name: "Cumulative Puzzles Solved",
+          name: puzzlesSeriesName,
           type: "line",
           yAxisIndex: 1,
           smooth: true,
@@ -111,14 +119,14 @@
           grid: { top: 42, right: 54, bottom: 36, left: 54 },
           xAxis: {
             type: "category",
-            data: dates.length ? dates : ["No data yet"],
+            data: dates.length ? dates : [noDataLbl],
             axisLabel: { color: axis, fontSize: 11 },
             axisLine: { lineStyle: { color: grid } }
           },
           yAxis: [
             {
               type: "value",
-              name: "Rating (Elo)",
+              name: ratingAxisLbl,
               scale: true,
               nameTextStyle: { color: gold, fontSize: 11, fontWeight: "bold" },
               axisLabel: { color: gold, fontSize: 11 },
@@ -126,7 +134,7 @@
             },
             {
               type: "value",
-              name: "Puzzles Solved",
+              name: puzzlesAxisLbl,
               min: 0,
               minInterval: 1,
               nameTextStyle: { color: good, fontSize: 11, fontWeight: "bold" },

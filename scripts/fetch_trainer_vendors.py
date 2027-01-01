@@ -21,9 +21,14 @@ ASSETS: dict[str, str] = {
     "stockfish.js": "https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js",
 }
 
+PIECE_CODES = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"]
+PIECE_BASE_URL = "https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett"
+
 
 def main() -> int:
     VENDOR_DIR.mkdir(parents=True, exist_ok=True)
+    pieces_dir = VENDOR_DIR / "pieces"
+    pieces_dir.mkdir(parents=True, exist_ok=True)
     session = requests.Session()
     session.headers.update({"User-Agent": "chess-com-data-analysis/1.0 (vendor-fetch)"})
 
@@ -34,6 +39,14 @@ def main() -> int:
         dest.write_bytes(resp.content)
         size_kb = dest.stat().st_size / 1024.0
         print(f"[vendor] Saved {filename} ({size_kb:.1f} KB) from {url}")
+
+    for code in PIECE_CODES:
+        url = f"{PIECE_BASE_URL}/{code}.svg"
+        dest = pieces_dir / f"{code}.svg"
+        resp = session.get(url, timeout=30)
+        resp.raise_for_status()
+        dest.write_bytes(resp.content)
+        print(f"[vendor] Saved pieces/{code}.svg ({dest.stat().st_size} bytes)")
     return 0
 
 

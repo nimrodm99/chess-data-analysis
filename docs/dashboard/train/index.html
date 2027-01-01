@@ -9,7 +9,7 @@
   <title>Train by Your Mistakes — Chess Blunder Puzzles</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
   <script src="vendor/chess.min.js"></script>
@@ -23,11 +23,11 @@
     <nav class="site-nav" aria-label="Primary sections">
       <a class="site-nav-tab active" href="index.html" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 22H5v-2l2-2v-3c0-3 2-5 4-6l-2-1 1-3c2-2 5-3 7-2 1 1 2 3 2 5 0 2-1 4-2 5l1 5 1 2v2z"/></svg>
-        <span>Train by your mistakes</span>
+        <span data-i18n="navTrain">Train by your mistakes</span>
       </a>
       <a class="site-nav-tab" href="../index.html">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8-1.4-1.4L13 12.2l-4-4L1.6 15.6 3 17z"/></svg>
-        <span>Chess analysis</span>
+        <span data-i18n="navAnalysis">Chess analysis</span>
       </a>
     </nav>
 
@@ -38,8 +38,8 @@
           <svg viewBox="0 0 24 24"><path d="M19 22H5v-2l2-2v-3c0-3 2-5 4-6l-2-1 1-3c2-2 5-3 7-2 1 1 2 3 2 5 0 2-1 4-2 5l1 5 1 2v2z"/></svg>
         </div>
         <div class="brand-text">
-          <h1>Chess Blunder Puzzles</h1>
-          <p>Turn your own Chess.com games into interactive puzzles analyzed in your browser with Stockfish WASM.</p>
+          <h1 data-i18n="title">Chess Blunder Puzzles</h1>
+          <p data-i18n="subtitle">Turn your own Chess.com games into interactive puzzles analyzed in your browser with Stockfish WASM.</p>
         </div>
       </div>
 
@@ -47,40 +47,41 @@
         <span class="pill neutral" id="modeBadge">Guest Mode (localStorage)</span>
         <span class="pill" id="engineBadge">Engine: Ready</span>
         <button class="btn sm" id="accountBtn" type="button">Cloud Sync (Optional)</button>
+        <button class="btn sm" id="langToggleBtn" type="button" aria-label="Switch language">עברית</button>
         <button class="btn sm" id="themeToggleBtn" type="button" aria-label="Toggle dark/light theme">☀ Light</button>
       </div>
     </header>
 
     <!-- Required Affiliation & Password Safety Disclaimer -->
     <div class="disclaimer-strip" role="note">
-      <span><strong>Not affiliated with Chess.com.</strong> Public read-only game archives only — enter your nickname only, never a Chess.com password.</span>
-      <span>Guest mode works immediately with zero sign-up.</span>
+      <span><strong data-i18n="disclaimerStrong">Not affiliated with Chess.com.</strong> <span data-i18n="disclaimerBody">Public read-only game archives only — enter your nickname only, never a Chess.com password.</span></span>
+      <span data-i18n="disclaimerGuest">Guest mode works immediately with zero sign-up.</span>
     </div>
 
     <!-- Nickname Input & Fetch Card -->
     <section class="card fetch-card" aria-label="Load player games">
       <div class="fetch-form">
         <div class="field">
-          <label for="nicknameInput">Chess.com Nickname (Public)</label>
-          <input id="nicknameInput" class="input" type="text" placeholder="e.g. chessrelax42" autocomplete="username" />
+          <label for="nicknameInput" data-i18n="lblNickname">Chess.com Nickname (Public)</label>
+          <input id="nicknameInput" class="input" type="text" data-i18n-placeholder="phNickname" placeholder="e.g. chessrelax42" autocomplete="username" />
         </div>
         <div class="field">
-          <label for="monthsSelect">Recent Months</label>
+          <label for="monthsSelect" data-i18n="lblMonths">Recent Months</label>
           <select id="monthsSelect" class="select">
-            <option value="1">Last 1 month</option>
-            <option value="2" selected>Last 2 months</option>
-            <option value="3">Last 3 months</option>
+            <option value="1" data-i18n="optMonth1">Last 1 month</option>
+            <option value="2" selected data-i18n="optMonth2">Last 2 months</option>
+            <option value="3" data-i18n="optMonth3">Last 3 months</option>
           </select>
         </div>
-        <button class="btn primary" id="fetchBtn" type="button">Analyze My Games</button>
-        <button class="btn" id="demoBtn" type="button">Try Demo: chessrelax42</button>
+        <button class="btn primary" id="fetchBtn" type="button" data-i18n="btnAnalyze">Analyze My Games</button>
+        <button class="btn" id="demoBtn" type="button" data-i18n="btnDemo">Try Demo: chessrelax42</button>
         <button class="btn" id="scanMoreBtn" type="button" style="display:none;">Scan more games</button>
-        <button class="btn danger" id="stopBtn" type="button" style="display:none;">Stop Analysis</button>
+        <button class="btn danger" id="stopBtn" type="button" style="display:none;" data-i18n="btnStop">Stop Analysis</button>
       </div>
 
       <div class="fetch-hints">
-        <span>Serial API requests · Cached locally · Checks new games played since your last visit.</span>
-        <span>Blunder ≥ 200 cp drop · Mistake ≥ 100 cp drop · Single clear best move filter.</span>
+        <span data-i18n="fetchHintLeft">Serial API requests · Cached locally · Checks new games played since your last visit.</span>
+        <span data-i18n="fetchHintRight">Blunder ≥ 200 cp drop · Mistake ≥ 100 cp drop · Single clear best move filter.</span>
       </div>
 
       <div class="progress-panel" id="progressPanel" aria-live="polite">
@@ -102,8 +103,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">Puzzle Board</div>
-            <div class="card-sub">Click or drag pieces · Spaced repetition retires puzzles after 2 correct solves.</div>
+            <div class="card-title" data-i18n="boardTitle">Puzzle Board</div>
+            <div class="card-sub" data-i18n="boardSub">Click or drag pieces · Spaced repetition retires puzzles after 2 correct solves.</div>
           </div>
           <span class="pill neutral" id="puzzleSeverityPill">Ready</span>
         </div>
@@ -118,17 +119,20 @@
           <div class="puzzle-feedback" id="puzzleFeedback">Waiting for puzzles to load.</div>
 
           <div class="puzzle-actions">
-            <button class="btn sm" id="hintBtn" type="button" disabled>Hint</button>
-            <button class="btn sm danger" id="mistakeBtn" type="button" disabled>Show My Mistake</button>
-            <button class="btn sm" id="solutionBtn" type="button" disabled>Show Solution</button>
-            <button class="btn sm primary" id="nextBtn" type="button" disabled>Next Puzzle →</button>
+            <button class="btn sm" id="hintBtn" type="button" disabled data-i18n="btnHint">Hint</button>
+            <button class="btn sm danger" id="mistakeBtn" type="button" disabled data-i18n="btnShowMistake">Show My Mistake</button>
+            <button class="btn sm" id="solutionBtn" type="button" disabled data-i18n="btnShowSolution">Show Solution</button>
+            <button class="btn sm primary" id="nextBtn" type="button" disabled data-i18n="btnNextPuzzle">Next Puzzle →</button>
           </div>
+
+          <!-- Focused tactical/positional explanation card (ported from email trainer) -->
+          <div class="explain-box" id="explainBox" aria-live="polite"></div>
 
           <div class="puzzle-meta-row" id="puzzleMeta"></div>
           <div class="puzzle-meta-row">
             <label class="chart-toggle">
               <input type="checkbox" id="showRetiredCheck" />
-              <span>Include retired puzzles (solved 2×)</span>
+              <span data-i18n="chkIncludeRetired">Include retired puzzles (solved 2×)</span>
             </label>
           </div>
         </div>
@@ -139,29 +143,29 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">Your Training Progress</div>
-              <div class="card-sub">Saved locally in Guest Mode; optionally synced across devices with Supabase.</div>
+              <div class="card-title" data-i18n="progressTitle">Your Training Progress</div>
+              <div class="card-sub" data-i18n="progressSub">Saved locally in Guest Mode; optionally synced across devices with Supabase.</div>
             </div>
           </div>
 
           <div class="kpi-mini-grid" style="margin-bottom: 12px;">
             <div class="kpi-mini gold">
-              <div class="lbl">Total Solved</div>
+              <div class="lbl" data-i18n="kpiTotalSolved">Total Solved</div>
               <div class="val" id="kpiSolved">0</div>
-              <div class="sub">All-time puzzles</div>
+              <div class="sub" data-i18n="kpiTotalSolvedSub">All-time puzzles</div>
             </div>
             <div class="kpi-mini">
-              <div class="lbl">Accuracy</div>
+              <div class="lbl" data-i18n="kpiAccuracy">Accuracy</div>
               <div class="val" id="kpiAccuracy">—</div>
-              <div class="sub">Correct / attempts</div>
+              <div class="sub" data-i18n="kpiAccuracySub">Correct / attempts</div>
             </div>
             <div class="kpi-mini">
-              <div class="lbl">Current Streak</div>
+              <div class="lbl" data-i18n="kpiStreak">Current Streak</div>
               <div class="val" id="kpiStreak">0d</div>
               <div class="sub" id="kpiLongest">Best: 0d</div>
             </div>
             <div class="kpi-mini">
-              <div class="lbl">Queue Status</div>
+              <div class="lbl" data-i18n="kpiQueue">Queue Status</div>
               <div class="queue-pills" style="margin-top:6px;">
                 <span class="pill" id="queueDuePill">Due: 0</span>
                 <span class="pill neutral" id="queueRetiredPill">Retired: 0</span>
@@ -179,7 +183,7 @@
               <text id="goalRingText" x="36" y="40" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="800">0/5</text>
             </svg>
             <div class="goal-info">
-              <div class="goal-title">Daily Goal</div>
+              <div class="goal-title" data-i18n="dailyGoalTitle">Daily Goal</div>
               <div class="goal-sub" id="goalSub">5 more puzzles to hit today's goal.</div>
             </div>
           </div>
@@ -188,8 +192,8 @@
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">Badges</div>
-              <div class="card-sub">Unlock milestones as you practice and play cleaner games.</div>
+              <div class="card-title" data-i18n="badgesTitle">Badges</div>
+              <div class="card-sub" data-i18n="badgesSub">Unlock milestones as you practice and play cleaner games.</div>
             </div>
           </div>
           <div class="badges-grid" id="badgesGrid"></div>
@@ -201,28 +205,28 @@
     <section class="card" style="margin-bottom: 18px;">
       <div class="card-header">
         <div>
-          <div class="card-title">Dual Progress Graph: Rating vs. Puzzles Solved</div>
-          <div class="card-sub">Shared time axis with two independent Y-axes: Chess.com Elo (left) and cumulative puzzles solved (right).</div>
+          <div class="card-title" data-i18n="dualTitle">Dual Progress Graph: Rating vs. Puzzles Solved</div>
+          <div class="card-sub" data-i18n="dualSub">Shared time axis with two independent Y-axes: Chess.com Elo (left) and cumulative puzzles solved (right).</div>
         </div>
         <div class="chart-controls">
           <label class="chart-toggle">
             <input type="checkbox" id="toggleRatingLine" checked />
-            <span>Rating (Elo)</span>
+            <span data-i18n="chkRatingLine">Rating (Elo)</span>
           </label>
           <label class="chart-toggle">
             <input type="checkbox" id="togglePuzzlesLine" checked />
-            <span>Cumulative Puzzles</span>
+            <span data-i18n="chkPuzzlesLine">Cumulative Puzzles</span>
           </label>
           <select id="chartTcSelect" class="select" style="padding:5px 9px;font-size:0.78rem;">
-            <option value="rapid" selected>Rapid</option>
-            <option value="blitz">Blitz</option>
-            <option value="bullet">Bullet</option>
-            <option value="any">Any available</option>
+            <option value="rapid" selected data-i18n="tcRapid">Rapid</option>
+            <option value="blitz" data-i18n="tcBlitz">Blitz</option>
+            <option value="bullet" data-i18n="tcBullet">Bullet</option>
+            <option value="any" data-i18n="tcAny">Any available</option>
           </select>
         </div>
       </div>
       <div id="dualChartBox" class="dual-chart-box" aria-label="Dual progress graph of rating and puzzles solved"></div>
-      <div class="chart-note">
+      <div class="chart-note" data-i18n="chartNote">
         Note: Rating and cumulative solved puzzles are plotted together to help you track practice over time. Correlation does not imply causation.
       </div>
     </section>
@@ -231,19 +235,19 @@
     <section class="card">
       <div class="card-header">
         <div>
-          <div class="card-title">Recent Puzzle History</div>
-          <div class="card-sub">Your latest 25 puzzle attempts across your own games.</div>
+          <div class="card-title" data-i18n="historyTitle">Recent Puzzle History</div>
+          <div class="card-sub" data-i18n="historySub">Your latest 25 puzzle attempts across your own games.</div>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Played → Best</th>
-              <th>Result</th>
-              <th>Original Game</th>
+              <th data-i18n="colDate">Date</th>
+              <th data-i18n="colType">Type</th>
+              <th data-i18n="colPlayedBest">Played → Best</th>
+              <th data-i18n="colResult">Result</th>
+              <th data-i18n="colGame">Original Game</th>
             </tr>
           </thead>
           <tbody id="historyBody"></tbody>
@@ -252,16 +256,16 @@
     </section>
 
     <footer>
-      <div><strong>Not affiliated with Chess.com.</strong> Analysis runs locally in your browser using Stockfish WebAssembly.</div>
-      <div><a href="../index.html">← Back to Chess Analysis Dashboard</a></div>
+      <div data-i18n-html="footerLeft"><strong>Not affiliated with Chess.com.</strong> Analysis runs locally in your browser using Stockfish WebAssembly.</div>
+      <div><a href="../index.html" data-i18n="footerBack">← Back to Chess Analysis Dashboard</a></div>
     </footer>
   </div>
 
   <!-- Pawn Promotion Modal -->
   <div class="modal-backdrop" id="promoModal" role="dialog" aria-modal="true" aria-label="Choose promotion piece">
     <div class="modal">
-      <h3>Promote Pawn</h3>
-      <p>Select a piece to promote your pawn to:</p>
+      <h3 data-i18n="promoTitle">Promote Pawn</h3>
+      <p data-i18n="promoBody">Select a piece to promote your pawn to:</p>
       <div class="promo-row" id="promoRow"></div>
     </div>
   </div>
@@ -269,16 +273,18 @@
   <!-- Optional Supabase Account / Sync Modal -->
   <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-label="Optional cloud sync account">
     <div class="modal">
-      <h3>Optional Trainer Account (Cloud Sync)</h3>
+      <h3 data-i18n="accountTitle">Optional Trainer Account (Cloud Sync)</h3>
       <p id="accountModalBody"></p>
       <div class="modal-actions">
-        <button class="btn" id="accountCloseBtn" type="button">Close</button>
-        <button class="btn primary" id="accountSignInBtn" type="button" style="display:none;">Sign in with Google</button>
-        <button class="btn danger" id="accountSignOutBtn" type="button" style="display:none;">Sign out</button>
+        <button class="btn" id="accountCloseBtn" type="button" data-i18n="accountClose">Close</button>
+        <button class="btn primary" id="accountSignInBtn" type="button" style="display:none;" data-i18n="accountGoogle">Sign in with Google</button>
+        <button class="btn danger" id="accountSignOutBtn" type="button" style="display:none;" data-i18n="accountSignOut">Sign out</button>
       </div>
     </div>
   </div>
 
+  <script src="js/i18n.js"></script>
+  <script src="js/explainer.js"></script>
   <script src="js/chesscom-api.js"></script>
   <script src="js/stockfish-engine.js"></script>
   <script src="js/puzzle-generator.js"></script>

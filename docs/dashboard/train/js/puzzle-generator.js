@@ -120,8 +120,11 @@
                 const fenAfter = afterBoard.fen();
 
                 let playedEval;
+                let playedIsMate = false;
+                let mistakePvUci = [];
                 if (afterBoard.in_checkmate()) {
                   playedEval = 10000;
+                  playedIsMate = true;
                 } else if (afterBoard.in_draw() || afterBoard.in_stalemate()) {
                   playedEval = 0;
                 } else {
@@ -130,16 +133,51 @@
                     depth: Math.max(8, depth - 1),
                     movetime: Math.max(90, movetime - 20)
                   });
-                  playedEval = postLines.length ? -postLines[0].evalCp : bestEval;
+                  if (postLines.length) {
+                    playedEval = -postLines[0].evalCp;
+                    playedIsMate = postLines[0].mate !== null;
+                    mistakePvUci = Array.isArray(postLines[0].pv) ? postLines[0].pv.slice(0, 5) : [];
+                  } else {
+                    playedEval = bestEval;
+                  }
                 }
 
                 const evalDrop = bestEval - playedEval;
+                const bestIsMate = best.mate !== null;
                 const mateSwing = best.mate !== null && best.mate > 0 && playedEval < 5000;
                 const severity = (evalDrop >= BLUNDER_DROP_CP || mateSwing)
                   ? "blunder"
                   : (evalDrop >= MISTAKE_DROP_CP ? "mistake" : null);
 
                 if (severity) {
+                  const bestPvUci = Array.isArray(best.pv) ? best.pv.slice(0, 5) : [best.bestMoveUci];
+                  let mistakeReason = { he: "", en: "" };
+                  let bestReason = { he: "", en: "" };
+                  let bestPvSan = "";
+                  let mistakePvSan = "";
+
+                  if (global.TrainerExplainer) {
+                    mistakeReason = global.TrainerExplainer.explainMistake({
+                      fen: fenBefore,
+                      playedUci,
+                      bestUci: best.bestMoveUci,
+                      bestIsMate,
+                      bestCp: bestEval,
+                      playedIsMate,
+                      playedCp: playedEval,
+                      mistakePvUci
+                    });
+                    bestReason = global.TrainerExplainer.explainBest({
+                      fen: fenBefore,
+                      bestUci: best.bestMoveUci,
+                      bestIsMate,
+                      bestCp: bestEval,
+                      bestPvUci
+                    });
+                    bestPvSan = global.TrainerExplainer.formatPvSan(fenBefore, bestPvUci, 5);
+                    mistakePvSan = global.TrainerExplainer.formatPvSan(fenAfter, mistakePvUci, 5);
+                  }
+
                   const puzzle = {
                     id: `${game.url}#${ply}`,
                     gameUrl: game.url,
@@ -166,6 +204,16 @@
                     bestEvalCp: bestEval,
                     secondEvalCp: secondEval,
                     playedEvalCp: playedEval,
+                    bestIsMate,
+                    playedIsMate,
+                    bestPvUci,
+                    mistakePvUci,
+                    bestPvSan,
+                    mistakePvSan,
+                    mistakeReasonHe: mistakeReason.he,
+                    mistakeReasonEn: mistakeReason.en,
+                    bestReasonHe: bestReason.he,
+                    bestReasonEn: bestReason.en,
                     evalDropCp: Math.round(evalDrop),
                     severity
                   };

@@ -8,41 +8,14 @@
 
   const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
-  // Clean custom geometric-Staunton SVG piece definitions (shared across white/black fills)
-  function pieceSvg(color, type) {
-    const isWhite = color === "w";
-    const fill = isWhite ? "#f7f3ea" : "#151821";
-    const stroke = isWhite ? "#1c202a" : "#d9ceb6";
-    const detail = isWhite ? "#1c202a" : "#d4af37";
-    const sw = "2.2";
+  // Standard open-source cburnett Staunton SVG piece assets (vendored locally)
+  function pieceImgUrl(color, type) {
+    return `vendor/pieces/${color}${String(type).toUpperCase()}.svg`;
+  }
 
-    const bodies = {
-      p: `<circle cx="32" cy="18" r="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <path d="M24 28h16l3 10h-6l5 12H16l5-12h-6l3-10z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <rect x="14" y="50" width="36" height="6" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
-      r: `<path d="M16 10h7v6h5v-6h8v6h5v-6h7v12l-5 4v18l5 5v7H16v-7l5-5V26l-5-4V10z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <line x1="21" y1="26" x2="43" y2="26" stroke="${detail}" stroke-width="1.8"/>
-          <line x1="18" y1="49" x2="46" y2="49" stroke="${detail}" stroke-width="1.8"/>`,
-      n: `<path d="M46 50H17v6h30v-6zM21 49c0-9 5-13 5-20l-9 3-2-7 10-11 2-6 8 4c8 1 13 8 13 18 0 6-2 12-4 19H21z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <circle cx="29" cy="19" r="2.2" fill="${detail}"/>
-          <path d="M35 16c5 3 8 8 8 16" fill="none" stroke="${detail}" stroke-width="1.8" stroke-linecap="round"/>`,
-      b: `<circle cx="32" cy="10" r="3.5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <path d="M32 14c-8 6-12 13-12 20 0 6 3 10 6 12l-6 4v6h24v-6l-6-4c3-2 6-6 6-12 0-7-4-14-12-20z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <path d="M27 27l10 10M35 27L25 37" stroke="${detail}" stroke-width="2" stroke-linecap="round"/>`,
-      q: `<circle cx="11" cy="17" r="3.4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <circle cx="22" cy="12" r="3.4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <circle cx="32" cy="9" r="3.6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <circle cx="42" cy="12" r="3.4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <circle cx="53" cy="17" r="3.4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <path d="M12 21l9 13 4-18 7 15 7-15 4 18 9-13-6 27H18L12 21z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <rect x="16" y="48" width="32" height="7" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`,
-      k: `<rect x="30" y="5" width="4" height="12" rx="1" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
-          <rect x="25" y="9" width="14" height="4" rx="1" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
-          <path d="M18 32c0-7 5-12 14-12s14 5 14 12c0 5-3 9-5 12l2 6H21l2-6c-2-3-5-7-5-12z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>
-          <rect x="16" y="50" width="32" height="6" rx="2.5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
-          <path d="M24 34h16" stroke="${detail}" stroke-width="2" stroke-linecap="round"/>`
-    };
-    return `<svg class="piece-svg" viewBox="0 0 64 64" aria-hidden="true">${bodies[type] || ""}</svg>`;
+  function pieceSvg(color, type) {
+    const src = pieceImgUrl(color, type);
+    return `<img class="piece-img" src="${src}" alt="" draggable="false" />`;
   }
 
   class ChessBoardUI {
@@ -246,4 +219,5 @@
 
   global.ChessBoardUI = ChessBoardUI;
   global.TrainerPieceSvg = pieceSvg;
+  global.TrainerPieceImg = pieceSvg;
 })(window);

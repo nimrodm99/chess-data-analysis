@@ -43,6 +43,8 @@ def test_trainer_landmarks_disclaimer_and_no_password_input() -> None:
         'id="mistakeBtn"',
         'id="solutionBtn"',
         'id="nextBtn"',
+        'id="langToggleBtn"',
+        'id="explainBox"',
         'id="goalRingFg"',
         'id="badgesGrid"',
         'id="dualChartBox"',
@@ -65,6 +67,27 @@ def test_vendored_browser_assets_present_and_non_empty() -> None:
         p = VENDOR_DIR / fname
         assert p.exists(), f"Missing vendored asset: {p}"
         assert p.stat().st_size > 5_000, f"Vendored asset unexpectedly small: {p} ({p.stat().st_size} bytes)"
+
+    pieces_dir = VENDOR_DIR / "pieces"
+    for code in ("wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"):
+        svg = pieces_dir / f"{code}.svg"
+        assert svg.exists(), f"Missing standard piece SVG: {svg}"
+        assert svg.stat().st_size > 200, f"Piece SVG unexpectedly small: {svg}"
+
+
+def test_trainer_i18n_parity_and_explainer_present() -> None:
+    i18n_js = (TRAIN_DIR / "js" / "i18n.js").read_text(encoding="utf-8")
+    en_block = re.search(r"\ben:\s*\{(.*?)\n\s*\},\n\s*he:", i18n_js, flags=re.DOTALL)
+    he_block = re.search(r"\bhe:\s*\{(.*?)\n\s*\}\n\s*\};", i18n_js, flags=re.DOTALL)
+    assert en_block is not None and he_block is not None
+    en_keys = set(re.findall(r"^\s{6}([a-zA-Z0-9_]+)\s*:", en_block.group(1), flags=re.MULTILINE))
+    he_keys = set(re.findall(r"^\s{6}([a-zA-Z0-9_]+)\s*:", he_block.group(1), flags=re.MULTILINE))
+    assert len(en_keys) >= 70
+    assert en_keys == he_keys, f"Trainer I18N mismatch: EN-only={en_keys - he_keys}, HE-only={he_keys - en_keys}"
+
+    explainer_js = (TRAIN_DIR / "js" / "explainer.js").read_text(encoding="utf-8")
+    assert "explainMistake" in explainer_js and "explainBest" in explainer_js
+    assert "מזלג" in explainer_js and "ללא הגנה" in explainer_js
 
 
 def test_supabase_schema_enforces_rls_on_all_tables() -> None:

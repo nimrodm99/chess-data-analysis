@@ -1,4 +1,4 @@
-/* Main controller for the Chess Blunder Puzzles trainer tab. */
+/* Main controller for the Chess Blunder Puzzles trainer tab (bilingual EN/HE). */
 (function () {
   "use strict";
 
@@ -6,6 +6,7 @@
 
   const ui = {
     themeBtn: document.getElementById("themeToggleBtn"),
+    langBtn: document.getElementById("langToggleBtn"),
     accountBtn: document.getElementById("accountBtn"),
     modeBadge: document.getElementById("modeBadge"),
     engineBadge: document.getElementById("engineBadge"),
@@ -24,6 +25,7 @@
     puzzleSeverityPill: document.getElementById("puzzleSeverityPill"),
     puzzlePrompt: document.getElementById("puzzlePrompt"),
     puzzleFeedback: document.getElementById("puzzleFeedback"),
+    explainBox: document.getElementById("explainBox"),
     puzzleMeta: document.getElementById("puzzleMeta"),
     hintBtn: document.getElementById("hintBtn"),
     mistakeBtn: document.getElementById("mistakeBtn"),
@@ -56,12 +58,15 @@
   };
 
   let theme = localStorage.getItem("chess_dash_theme") || "dark";
+  let lang = localStorage.getItem("chess_dash_lang") || "en";
+  let engineModeState = "ready"; // ready | loading | wasm | js-fallback
   let state = TrainerStorage.createEmptyState("");
   let fetchedGames = [];
   let stopRequested = false;
   let scanning = false;
   let currentPuzzle = null;
   let currentPuzzleResolved = false;
+  let lastExplainMode = null; // null | "mistake" | "best"
   let hintLevel = 0;
 
   const engine = new StockfishEngine();
@@ -73,10 +78,72 @@
     onPromoteRequest: openPromotionModal
   });
 
-  function applyTheme() {
+  function t(key, vars) {
+    const dict = (window.TRAINER_I18N && window.TRAINER_I18N[lang]) || window.TRAINER_I18N.en;
+    let str = (dict && dict[key] !== undefined) ? dict[key] : (window.TRAINER_I18N.en[key] || key);
+    if (vars && typeof str === "string") {
+      Object.entries(vars).forEach(([k, v]) => {
+        str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+      });
+    }
+    return str;
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function applyLocaleAndTheme() {
     document.documentElement.setAttribute("data-theme", theme);
-    ui.themeBtn.textContent = theme === "dark" ? "☀ Light" : "☾ Dark";
-    chart.render(state);
+    document.documentElement.setAttribute("lang", lang);
+    document.documentElement.setAttribute("dir", lang === "he" ? "rtl" : "ltr");
+    document.title = t("pageTitle");
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const key = el.getAttribute("data-i18n");
+      if (key) el.textContent = t(key);
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-html");
+      if (key) el.innerHTML = t(key);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      const key = el.getAttribute("data-i18n-placeholder");
+      if (key) el.setAttribute("placeholder", t(key));
+    });
+
+    ui.themeBtn.textContent = theme === "dark" ? t("themeLight") : t("themeDark");
+    ui.langBtn.textContent = t("langSwitch");
+    updateEngineBadge();
+    updateAccountUi();
+    updateScanMoreVisibility();
+    renderStatsAndGamification();
+    if (currentPuzzle) {
+      renderPuzzleText();
+      if (lastExplainMode) renderExplanation(lastExplainMode);
+    } else {
+      renderCurrentPuzzle();
+    }
+  }
+
+  function updateEngineBadge() {
+    if (engineModeState === "loading") {
+      ui.engineBadge.textContent = t("engineLoading");
+      ui.engineBadge.className = "pill";
+    } else if (engineModeState === "wasm") {
+      ui.engineBadge.textContent = t("engineWasm");
+      ui.engineBadge.className = "pill good";
+    } else if (engineModeState === "js-fallback") {
+      ui.engineBadge.textContent = t("engineJs");
+      ui.engineBadge.className = "pill good";
+    } else {
+      ui.engineBadge.textContent = t("engineReady");
+      ui.engineBadge.className = "pill";
+    }
   }
 
   function showStatus(msg, kind) {
@@ -94,6 +161,91 @@
     ui.puzzleFeedback.textContent = msg;
   }
 
+  function hideExplanation() {
+    lastExplainMode = null;
+    ui.explainBox.className = "explain-box";
+    ui.explainBox.innerHTML = "";
+  }
+
+  function ensurePuzzleExplanations(puzzle) {
+    if (!puzzle || !window.TrainerExplainer) return puzzle;
+    if (puzzle.mistakeReasonHe && puzzle.bestReasonHe && puzzle.mistakeReasonEn && puzzle.bestReasonEn) {
+      return puzzle;
+    }
+    // Backfill focused tactical/positional explanations for older cached puzzles
+    try {
+      const mExp = window.TrainerExplainer.explainMistake({
+        fen: puzzle.fen,
+        playedUci: puzzle.playedUci,
+        bestUci: puzzle.bestUci,
+        bestIsMate: Boolean(puzzle.bestIsMate),
+        bestCp: Number(puzzle.bestEvalCp || 0),
+        playedIsMate: Boolean(puzzle.playedIsMate),
+        playedCp: Number(puzzle.playedEvalCp || 0),
+        mistakePvUci: puzzle.mistakePvUci || []
+      });
+      const bExp = window.TrainerExplainer.explainBest({
+        fen: puzzle.fen,
+        bestUci: puzzle.bestUci,
+        bestIsMate: Boolean(puzzle.bestIsMate),
+        bestCp: Number(puzzle.bestEvalCp || 0),
+        bestPvUci: puzzle.bestPvUci || []
+      });
+      puzzle.mistakeReasonHe = mExp.he;
+      puzzle.mistakeReasonEn = mExp.en;
+      puzzle.bestReasonHe = bExp.he;
+      puzzle.bestReasonEn = bExp.en;
+    } catch (_err) {
+      // Keep fallback safe
+    }
+    return puzzle;
+  }
+
+  function renderExplanation(mode) {
+    if (!currentPuzzle) {
+      hideExplanation();
+      return;
+    }
+    lastExplainMode = mode;
+    ensurePuzzleExplanations(currentPuzzle);
+
+    const mistakeTxt = lang === "he" ? currentPuzzle.mistakeReasonHe : currentPuzzle.mistakeReasonEn;
+    const bestTxt = lang === "he" ? currentPuzzle.bestReasonHe : currentPuzzle.bestReasonEn;
+    const playedSan = `<span dir="ltr">${escapeHtml(currentPuzzle.playedSan)}</span>`;
+    const bestSan = `<span dir="ltr">${escapeHtml(currentPuzzle.bestSan)}</span>`;
+
+    if (mode === "mistake") {
+      const lineHtml = currentPuzzle.mistakePvSan
+        ? `<div class="explain-line">${t("explainLineLabel")} <code>${escapeHtml(currentPuzzle.mistakePvSan)}</code></div>`
+        : "";
+      ui.explainBox.className = "explain-box open mistake";
+      ui.explainBox.innerHTML = `
+        <div class="explain-section">
+          <div class="explain-title bad">${t("explainMistakeTitle").replace("{played}", playedSan)}</div>
+          <div>${escapeHtml(mistakeTxt || "")}</div>
+          ${lineHtml}
+        </div>`;
+    } else if (mode === "best") {
+      const bestLineHtml = currentPuzzle.bestPvSan
+        ? `<div class="explain-line">${t("explainLineLabel")} <code>${escapeHtml(currentPuzzle.bestPvSan)}</code></div>`
+        : "";
+      const mistakeBlock = mistakeTxt
+        ? `<div class="explain-section">
+             <div class="explain-title bad">${t("explainMistakeTitle").replace("{played}", playedSan)}</div>
+             <div>${escapeHtml(mistakeTxt)}</div>
+           </div>`
+        : "";
+      ui.explainBox.className = "explain-box open best";
+      ui.explainBox.innerHTML = `
+        <div class="explain-section">
+          <div class="explain-title good">${t("explainBestTitle").replace("{best}", bestSan)}</div>
+          <div>${escapeHtml(bestTxt || "")}</div>
+          ${bestLineHtml}
+        </div>
+        ${mistakeBlock}`;
+    }
+  }
+
   function openPromotionModal(color, cb) {
     ui.promoRow.innerHTML = "";
     ["q", "r", "b", "n"].forEach((pieceType) => {
@@ -101,7 +253,7 @@
       btn.type = "button";
       btn.className = "promo-btn";
       btn.setAttribute("aria-label", `Promote to ${pieceType}`);
-      btn.innerHTML = TrainerPieceSvg(color, pieceType);
+      btn.innerHTML = TrainerPieceImg(color, pieceType);
       btn.addEventListener("click", () => {
         ui.promoModal.classList.remove("open");
         cb(pieceType);
@@ -113,29 +265,26 @@
 
   function updateAccountUi() {
     if (cloud.user) {
-      ui.modeBadge.textContent = `Synced: ${cloud.user.email || "Account"}`;
+      ui.modeBadge.textContent = t("modeSynced", { email: cloud.user.email || "Account" });
       ui.modeBadge.className = "pill good";
-      ui.accountBtn.textContent = "Account";
+      ui.accountBtn.textContent = t("btnAccount");
       ui.accountSignInBtn.style.display = "none";
       ui.accountSignOutBtn.style.display = "inline-flex";
-      ui.accountModalBody.textContent =
-        "Your puzzle history, badges, streaks, and rating snapshots sync automatically with Supabase (protected by Row-Level Security). This account is separate from Chess.com.";
+      ui.accountModalBody.textContent = t("accountBodySignedIn");
     } else if (cloud.configured) {
-      ui.modeBadge.textContent = "Guest Mode (localStorage)";
+      ui.modeBadge.textContent = t("modeGuest");
       ui.modeBadge.className = "pill neutral";
-      ui.accountBtn.textContent = "Sign in to sync";
+      ui.accountBtn.textContent = t("btnSignInSync");
       ui.accountSignInBtn.style.display = "inline-flex";
       ui.accountSignOutBtn.style.display = "none";
-      ui.accountModalBody.textContent =
-        "Optional Trainer Account: sign in with Google to save and sync your progress across devices via Supabase Postgres (RLS enabled). On first sign-in, your guest progress merges automatically. Never enter a Chess.com password.";
+      ui.accountModalBody.textContent = t("accountBodyConfigured");
     } else {
-      ui.modeBadge.textContent = "Guest Mode (localStorage)";
+      ui.modeBadge.textContent = t("modeGuest");
       ui.modeBadge.className = "pill neutral";
-      ui.accountBtn.textContent = "Cloud Sync (Optional)";
+      ui.accountBtn.textContent = t("btnCloudSync");
       ui.accountSignInBtn.style.display = "none";
       ui.accountSignOutBtn.style.display = "none";
-      ui.accountModalBody.textContent =
-        "Running in full Guest Mode — all history, badges, streaks, and progress graphs are stored locally in your browser. To enable optional cross-device sync, deploy supabase/schema.sql in Supabase and fill in SUPABASE_URL + SUPABASE_ANON_KEY in docs/dashboard/train/config.js. Databricks is intentionally NOT used for user accounts.";
+      ui.accountModalBody.textContent = t("accountBodyGuestOnly");
     }
   }
 
@@ -149,58 +298,75 @@
     ui.kpiSolved.textContent = String(state.totalSolved || 0);
     const acc = state.totalAttempts > 0 ? Math.round((state.totalSolved / state.totalAttempts) * 100) : 0;
     ui.kpiAccuracy.textContent = state.totalAttempts > 0 ? `${acc}%` : "—";
-    ui.kpiStreak.textContent = `${state.currentStreak || 0}d`;
-    ui.kpiLongest.textContent = `Best: ${state.longestStreak || 0}d`;
+    ui.kpiStreak.textContent = `${state.currentStreak || 0}${lang === "he" ? "" : "d"}`;
+    ui.kpiLongest.textContent = t("kpiBestStreak", { n: state.longestStreak || 0 });
 
     const circumference = 2 * Math.PI * 29;
     ui.goalRingFg.setAttribute("stroke-dasharray", `${circumference.toFixed(1)}`);
     ui.goalRingFg.setAttribute("stroke-dashoffset", `${(circumference * (1 - ratio)).toFixed(1)}`);
     ui.goalRingText.textContent = `${solvedToday}/${goal}`;
     ui.goalSub.textContent = solvedToday >= goal
-      ? "Daily goal reached! Keep the momentum going."
-      : `${goal - solvedToday} more puzzle${goal - solvedToday === 1 ? "" : "s"} to hit today's goal.`;
+      ? t("goalDone")
+      : t("goalRemaining", { n: goal - solvedToday });
 
     const allPuzzles = Object.values(state.puzzles || {});
     const dueCount = allPuzzles.filter((p) => !p.retired).length;
     const retiredCount = allPuzzles.filter((p) => p.retired).length;
-    ui.queueDuePill.textContent = `Due: ${dueCount}`;
-    ui.queueRetiredPill.textContent = `Retired (2× solved): ${retiredCount}`;
-    ui.queueBlunderFreePill.textContent = `Blunder-free games: ${state.blunderFreeGames || 0}`;
+    ui.queueDuePill.textContent = t("pillDue", { n: dueCount });
+    ui.queueRetiredPill.textContent = t("pillRetired", { n: retiredCount });
+    ui.queueBlunderFreePill.textContent = t("pillBlunderFree", { n: state.blunderFreeGames || 0 });
 
+    const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
     ui.badgesGrid.innerHTML = TrainerStorage.BADGE_DEFS.map((b) => {
       const earned = (state.badges || []).includes(b.id);
+      const loc = badgeDict[b.id] || { name: b.name, desc: b.desc };
       return `
-        <div class="badge-tile ${earned ? "earned" : ""}" title="${b.desc}">
+        <div class="badge-tile ${earned ? "earned" : ""}" title="${escapeHtml(loc.desc)}">
           <div class="badge-icon">${b.icon}</div>
-          <div class="badge-name">${b.name}</div>
-          <div class="badge-desc">${b.desc}</div>
+          <div class="badge-name">${escapeHtml(loc.name)}</div>
+          <div class="badge-desc">${escapeHtml(loc.desc)}</div>
         </div>`;
     }).join("");
 
     if (!state.history.length) {
-      ui.historyBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">No puzzle attempts yet. Load your games and solve your first blunder!</td></tr>`;
+      ui.historyBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
     } else {
       ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => `
         <tr>
-          <td>${h.date}</td>
-          <td><span class="pill ${h.severity === "blunder" ? "bad" : ""}">${h.severity}</span></td>
-          <td>${h.playedSan} → <strong>${h.bestSan}</strong></td>
-          <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? "Solved" : "Retry later"}</span></td>
-          <td><a href="${h.gameUrl}" target="_blank" rel="noopener noreferrer">Game ↗</a></td>
+          <td><span dir="ltr">${escapeHtml(h.date)}</span></td>
+          <td><span class="pill ${h.severity === "blunder" ? "bad" : ""}">${h.severity === "blunder" ? t("sevBlunder") : t("sevMistake")}</span></td>
+          <td><span dir="ltr">${escapeHtml(h.playedSan)} → <strong>${escapeHtml(h.bestSan)}</strong></span></td>
+          <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
+          <td><a href="${escapeHtml(h.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("linkGame")}</a></td>
         </tr>`).join("");
     }
 
-    chart.render(state);
+    chart.render(state, lang);
+  }
+
+  function renderPuzzleText() {
+    if (!currentPuzzle) return;
+    const sevLabel = currentPuzzle.severity === "blunder" ? t("sevBlunder") : t("sevMistake");
+    ui.puzzleSeverityPill.textContent = t("pillMove", { sev: sevLabel, num: currentPuzzle.moveNumber });
+    ui.puzzleSeverityPill.className = `pill ${currentPuzzle.severity === "blunder" ? "bad" : ""}`;
+    ui.puzzlePrompt.innerHTML = t("promptActive", {
+      played: `<span dir="ltr">${escapeHtml(currentPuzzle.playedSan)}</span>`,
+      sev: sevLabel,
+      color: currentPuzzle.playerColor === "w" ? t("colorWhite") : t("colorBlack")
+    });
+    ui.puzzleMeta.innerHTML =
+      `<span dir="ltr">${escapeHtml(currentPuzzle.date)} · ${escapeHtml(currentPuzzle.timeClass)} · vs ${escapeHtml(currentPuzzle.opponent)} (${currentPuzzle.opponentRating || "?"})</span>` +
+      `<a href="${escapeHtml(currentPuzzle.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("viewOriginalGame")}</a>`;
   }
 
   function renderCurrentPuzzle() {
+    hideExplanation();
     if (!currentPuzzle) {
-      ui.puzzleSeverityPill.textContent = "Ready";
+      ui.puzzleSeverityPill.textContent = t("pillReady");
       ui.puzzleSeverityPill.className = "pill neutral";
-      ui.puzzlePrompt.innerHTML =
-        `Enter your Chess.com nickname above (or click <strong>Try Demo: chessrelax42</strong>) to generate personal puzzles from your own blunders and mistakes.`;
+      ui.puzzlePrompt.innerHTML = state.analyzedGameUrls.length > 0 ? t("promptNoneFound") : t("promptEmpty");
       ui.puzzleMeta.innerHTML = "";
-      setFeedback("Waiting for puzzles to load.", "");
+      setFeedback(t("fbWaiting"), "");
       ui.hintBtn.disabled = true;
       ui.mistakeBtn.disabled = true;
       ui.solutionBtn.disabled = true;
@@ -210,14 +376,7 @@
       return;
     }
 
-    const sevLabel = currentPuzzle.severity === "blunder" ? "Blunder" : "Mistake";
-    ui.puzzleSeverityPill.textContent = `${sevLabel} · Move ${currentPuzzle.moveNumber}`;
-    ui.puzzleSeverityPill.className = `pill ${currentPuzzle.severity === "blunder" ? "bad" : ""}`;
-    ui.puzzlePrompt.innerHTML =
-      `You played <strong>${currentPuzzle.playedSan}</strong> here (${sevLabel.toLowerCase()}). Find the better move for ${currentPuzzle.playerColor === "w" ? "White" : "Black"}.`;
-    ui.puzzleMeta.innerHTML =
-      `<span>${currentPuzzle.date} · ${currentPuzzle.timeClass} · vs ${currentPuzzle.opponent} (${currentPuzzle.opponentRating || "?"})</span>` +
-      `<a href="${currentPuzzle.gameUrl}" target="_blank" rel="noopener noreferrer">View original game ↗</a>`;
+    renderPuzzleText();
 
     const hl = {};
     if (currentPuzzle.lastMoveFrom) hl[currentPuzzle.lastMoveFrom] = "hl-last";
@@ -228,7 +387,7 @@
     currentPuzzleResolved = false;
     hintLevel = 0;
 
-    setFeedback("Make the strongest move on the board (click or drag).", "");
+    setFeedback(t("fbMakeMove"), "");
     ui.hintBtn.disabled = false;
     ui.mistakeBtn.disabled = false;
     ui.solutionBtn.disabled = false;
@@ -240,14 +399,8 @@
     if (!queue.length) {
       currentPuzzle = null;
       renderCurrentPuzzle();
-      if (state.analyzedGameUrls.length > 0) {
-        ui.puzzlePrompt.innerHTML =
-          `No qualifying blunders or mistakes found in the scanned games yet. Great discipline! Try clicking <strong>Scan More Games</strong> above. <em>(Level-appropriate generic practice puzzles are planned for a later phase.)</em>`;
-      }
       return;
     }
-
-    // Pick first puzzle different from current when possible
     let next = queue[0];
     if (currentPuzzle && queue.length > 1 && next.id === currentPuzzle.id) {
       next = queue[1];
@@ -275,9 +428,8 @@
 
     let isCorrect = uci === currentPuzzle.bestUci;
     if (!isCorrect && engine.ready) {
-      // Check small eval tolerance with Stockfish if user picked a different candidate
       try {
-        setFeedback(`Checking ${mv.san}...`, "");
+        setFeedback(t("fbChecking", { san: mv.san }), "");
         const lines = await engine.analyzePosition(testGame.fen(), { multiPV: 1, depth: 9, movetime: 110 });
         if (lines.length) {
           const userEval = -lines[0].evalCp;
@@ -295,28 +447,29 @@
 
     if (isCorrect) {
       currentPuzzleResolved = true;
-      const hl = { [fromSq]: "hl-best", [toSq]: "hl-best" };
-      board.setPosition(testGame.fen(), currentPuzzle.playerColor, hl);
+      board.setPosition(testGame.fen(), currentPuzzle.playerColor, { [fromSq]: "hl-best", [toSq]: "hl-best" });
       board.setInteractive(false);
+      const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
       const badgeNote = result && result.newlyEarned.length
-        ? ` · Badge earned: ${result.newlyEarned.map((b) => `${b.icon} ${b.name}`).join(", ")}!`
+        ? t("fbBadgeNote", { list: result.newlyEarned.map((b) => `${b.icon} ${(badgeDict[b.id] && badgeDict[b.id].name) || b.name}`).join(", ") })
         : "";
-      const retireNote = result && result.puzzle.retired ? " (Retired after 2× correct!)" : "";
-      setFeedback(`Correct! ${mv.san} is the strongest move${retireNote}${badgeNote}`, "correct");
+      const retireNote = result && result.puzzle.retired ? t("fbRetiredNote") : "";
+      setFeedback(t("fbCorrect", { san: mv.san, retire: retireNote, badge: badgeNote }), "correct");
+      renderExplanation("best");
     } else {
-      const hl = { [fromSq]: "hl-mistake", [toSq]: "hl-mistake" };
-      board.setHighlights(hl);
-      setFeedback(`${mv.san} is not the best move here. Re-queued for spaced repetition — try again or use Hint.`, "wrong");
+      board.setHighlights({ [fromSq]: "hl-mistake", [toSq]: "hl-mistake" });
+      setFeedback(t("fbWrong", { san: mv.san }), "wrong");
     }
     renderStatsAndGamification();
   }
 
   async function ensureEngineReady() {
     if (engine.ready) return;
-    ui.engineBadge.textContent = "Engine: Loading...";
+    engineModeState = "loading";
+    updateEngineBadge();
     const mode = await engine.init();
-    ui.engineBadge.textContent = mode === "wasm" ? "Engine: Stockfish WASM" : "Engine: Stockfish JS";
-    ui.engineBadge.className = "pill good";
+    engineModeState = mode === "wasm" ? "wasm" : "js-fallback";
+    updateEngineBadge();
   }
 
   function updateScanMoreVisibility() {
@@ -324,7 +477,7 @@
     const remaining = fetchedGames.filter((g) => !analyzedSet.has(g.url));
     ui.scanMoreBtn.style.display = remaining.length > 0 ? "inline-flex" : "none";
     if (remaining.length > 0) {
-      ui.scanMoreBtn.textContent = `Scan more (${remaining.length} left)`;
+      ui.scanMoreBtn.textContent = t("btnScanMore", { n: remaining.length });
     }
   }
 
@@ -333,7 +486,7 @@
     const analyzedSet = new Set(state.analyzedGameUrls || []);
     const unanalyzed = fetchedGames.filter((g) => !analyzedSet.has(g.url));
     if (!unanalyzed.length) {
-      showStatus("All fetched games have already been analyzed. Play more games and check back tomorrow!", "info");
+      showStatus(t("statusNoMore"), "info");
       updateScanMoreVisibility();
       return;
     }
@@ -346,6 +499,7 @@
     ui.stopBtn.style.display = "inline-flex";
     ui.progressPanel.classList.add("visible");
     ui.progressFill.style.width = "0%";
+    ui.progressLabel.textContent = t("progressPreparing");
 
     try {
       await ensureEngineReady();
@@ -357,7 +511,21 @@
         onProgress: (p) => {
           const pct = Math.round((p.gamesDone / Math.max(p.gamesTotal, 1)) * 100);
           ui.progressFill.style.width = `${pct}%`;
-          ui.progressLabel.textContent = p.message;
+          if (p.gamesDone < p.gamesTotal) {
+            const g = unanalyzed[p.gamesDone];
+            ui.progressLabel.textContent = t("statusAnalyzing", {
+              i: p.gamesDone + 1,
+              total: p.gamesTotal,
+              opp: (g && g.opponent) || ""
+            });
+          } else {
+            ui.progressLabel.textContent = t("statusFinishedGame", {
+              i: p.gamesDone,
+              total: p.gamesTotal,
+              b: p.blunderCount,
+              m: p.mistakeCount
+            });
+          }
           ui.progressCount.textContent = `${pct}%`;
         },
         onPuzzle: (puzzle) => {
@@ -367,16 +535,12 @@
           renderStatsAndGamification();
         },
         onGameDone: (game, isBlunderFree) => {
-          if (!state.analyzedGameUrls.includes(game.url)) {
-            state.analyzedGameUrls.push(game.url);
-          }
+          if (!state.analyzedGameUrls.includes(game.url)) state.analyzedGameUrls.push(game.url);
           if (isBlunderFree && !state.blunderFreeGameUrls.includes(game.url)) {
             state.blunderFreeGameUrls.push(game.url);
             state.blunderFreeGames = state.blunderFreeGameUrls.length;
           }
-          if (game.endTime > state.lastSeenEndTime) {
-            state.lastSeenEndTime = game.endTime;
-          }
+          if (game.endTime > state.lastSeenEndTime) state.lastSeenEndTime = game.endTime;
           TrainerStorage.saveState(state);
         }
       });
@@ -386,9 +550,9 @@
       if (!currentPuzzle) loadNextPuzzle();
 
       if (summary.stopped) {
-        showStatus(`Analysis paused after ${summary.scannedGames} game(s). Saved ${summary.blunderCount} blunders and ${summary.mistakeCount} mistakes.`, "info");
+        showStatus(t("statusPaused", { n: summary.scannedGames, b: summary.blunderCount, m: summary.mistakeCount }), "info");
       } else {
-        showStatus(`Done! Scanned ${summary.scannedGames} game(s): found ${summary.blunderCount} blunders, ${summary.mistakeCount} mistakes, and ${summary.blunderFreeCount} blunder-free game(s).`, "success");
+        showStatus(t("statusDone", { n: summary.scannedGames, b: summary.blunderCount, m: summary.mistakeCount, bf: summary.blunderFreeCount }), "success");
       }
     } catch (err) {
       showStatus(`Engine error: ${err.message || "Could not initialize browser Stockfish."}`, "error");
@@ -405,7 +569,7 @@
   async function startForNickname(rawNickname) {
     const nickname = String(rawNickname || "").trim().toLowerCase();
     if (!nickname) {
-      showStatus("Please enter a Chess.com nickname (no password needed).", "error");
+      showStatus(t("statusNeedNick"), "error");
       return;
     }
 
@@ -413,7 +577,6 @@
     localStorage.setItem("trainer_last_username", nickname);
     state = TrainerStorage.loadState(nickname);
 
-    // If signed into Supabase, merge guest localStorage progress into cloud state on load
     if (cloud.configured && cloud.user) {
       try {
         const cloudState = await cloud.loadCloudState(nickname);
@@ -430,7 +593,7 @@
     currentPuzzle = null;
     renderStatsAndGamification();
     loadNextPuzzle();
-    showStatus(`Loading public game archives for "${nickname}"...`, "info");
+    showStatus(t("statusLoadingArchives", { user: nickname }), "info");
 
     ui.fetchBtn.disabled = true;
     ui.demoBtn.disabled = true;
@@ -447,19 +610,19 @@
       updateScanMoreVisibility();
 
       if (!fetchedGames.length) {
-        showStatus(`No standard chess games with PGN found for "${nickname}" in the last ${ui.monthsSelect.value} month(s).`, "info");
+        showStatus(t("statusNoGames", { user: nickname, m: ui.monthsSelect.value }), "info");
         return;
       }
 
       const analyzedSet = new Set(state.analyzedGameUrls || []);
       const unanalyzed = fetchedGames.filter((g) => !analyzedSet.has(g.url));
       if (!unanalyzed.length) {
-        showStatus(`Loaded ${fetchedGames.length} games for "${nickname}". All games are already analyzed — ready to train!`, "success");
+        showStatus(t("statusAllAnalyzed", { n: fetchedGames.length, user: nickname }), "success");
         if (!currentPuzzle) loadNextPuzzle();
         return;
       }
 
-      showStatus(`Loaded ${fetchedGames.length} standard games (${unanalyzed.length} new to analyze). Starting Stockfish in your browser...`, "info");
+      showStatus(t("statusStartingEngine", { total: fetchedGames.length, newCount: unanalyzed.length }), "info");
       await runScanBatch();
     } catch (err) {
       showStatus(err.message || "Could not load games from Chess.com.", "error");
@@ -473,7 +636,13 @@
   ui.themeBtn.addEventListener("click", () => {
     theme = theme === "dark" ? "light" : "dark";
     localStorage.setItem("chess_dash_theme", theme);
-    applyTheme();
+    applyLocaleAndTheme();
+  });
+
+  ui.langBtn.addEventListener("click", () => {
+    lang = lang === "en" ? "he" : "en";
+    localStorage.setItem("chess_dash_lang", lang);
+    applyLocaleAndTheme();
   });
 
   ui.fetchBtn.addEventListener("click", () => startForNickname(ui.nicknameInput.value));
@@ -495,8 +664,8 @@
     board.setHighlights(hl);
     setFeedback(
       hintLevel === 1
-        ? `Hint: Look at moving the piece on ${currentPuzzle.bestFrom.toUpperCase()}.`
-        : `Hint: Move from ${currentPuzzle.bestFrom.toUpperCase()} to ${currentPuzzle.bestTo.toUpperCase()}.`,
+        ? t("fbHint1", { sq: currentPuzzle.bestFrom.toUpperCase() })
+        : t("fbHint2", { from: currentPuzzle.bestFrom.toUpperCase(), to: currentPuzzle.bestTo.toUpperCase() }),
       ""
     );
   });
@@ -507,7 +676,8 @@
       [currentPuzzle.playedFrom]: "hl-mistake",
       [currentPuzzle.playedTo]: "hl-mistake"
     });
-    setFeedback(`In the game you played ${currentPuzzle.playedSan} (eval drop ~${currentPuzzle.evalDropCp} cp).`, "wrong");
+    setFeedback(t("fbMistakeShown", { played: currentPuzzle.playedSan }), "wrong");
+    renderExplanation("mistake");
   });
 
   ui.solutionBtn.addEventListener("click", () => {
@@ -524,7 +694,8 @@
       [currentPuzzle.bestTo]: "hl-best"
     });
     board.setInteractive(false);
-    setFeedback(`Best move: ${currentPuzzle.bestSan} (instead of ${currentPuzzle.playedSan}).`, "correct");
+    setFeedback(t("fbSolutionShown", { best: currentPuzzle.bestSan, played: currentPuzzle.playedSan }), "correct");
+    renderExplanation("best");
   });
 
   ui.nextBtn.addEventListener("click", () => loadNextPuzzle());
@@ -532,15 +703,15 @@
 
   ui.toggleRatingLine.addEventListener("change", (e) => {
     chart.showRating = e.target.checked;
-    chart.render(state);
+    chart.render(state, lang);
   });
   ui.togglePuzzlesLine.addEventListener("change", (e) => {
     chart.showPuzzles = e.target.checked;
-    chart.render(state);
+    chart.render(state, lang);
   });
   ui.chartTcSelect.addEventListener("change", (e) => {
     chart.timeClass = e.target.value;
-    chart.render(state);
+    chart.render(state, lang);
   });
 
   ui.accountBtn.addEventListener("click", () => ui.accountModal.classList.add("open"));
@@ -560,20 +731,17 @@
 
   // Boot
   (async function init() {
-    applyTheme();
     try {
       await cloud.init();
     } catch (_err) {
       // Guest mode always works
     }
-    updateAccountUi();
-
     const lastUser = localStorage.getItem("trainer_last_username");
     if (lastUser) {
       ui.nicknameInput.value = lastUser;
       state = TrainerStorage.loadState(lastUser);
     }
-    renderStatsAndGamification();
+    applyLocaleAndTheme();
     loadNextPuzzle();
   })();
 })();
