@@ -4,8 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0c0f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chess Trainer" />
   <meta name="description" content="Practice interactive chess puzzles built in your browser from your own Chess.com blunders and mistakes using Stockfish WebAssembly." />
+  <link rel="manifest" href="../manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="../icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png" />
   <title>Train by Your Mistakes — Chess Blunder Puzzles</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,11 +53,17 @@
       <div class="header-actions">
         <span class="pill neutral" id="modeBadge">Guest Mode (localStorage)</span>
         <span class="pill" id="engineBadge">Engine: Ready</span>
+        <button class="btn sm primary" id="installAppBtn" type="button" data-i18n="installApp">📲 Install App</button>
         <button class="btn sm" id="accountBtn" type="button">Cloud Sync (Optional)</button>
         <button class="btn sm" id="langToggleBtn" type="button" aria-label="Switch language">עברית</button>
         <button class="btn sm" id="themeToggleBtn" type="button" aria-label="Toggle dark/light theme">☀ Light</button>
       </div>
     </header>
+
+    <div class="install-hint" id="installHint" role="status">
+      <span id="installHintText"></span>
+      <button class="btn sm" id="dismissInstallHint" type="button" data-i18n="installDismiss">OK</button>
+    </div>
 
     <!-- Required Affiliation & Password Safety Disclaimer -->
     <div class="disclaimer-strip" role="note">
@@ -283,6 +296,7 @@
     </div>
   </div>
 
+  <script src="../pwa-install.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/explainer.js"></script>
   <script src="js/chesscom-api.js"></script>

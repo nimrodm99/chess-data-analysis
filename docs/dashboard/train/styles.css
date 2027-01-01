@@ -243,6 +243,23 @@ html[dir="rtl"] .brand-text h1 {
 }
 .btn.danger:hover:not(:disabled) { background: var(--bad-bg); }
 .btn.sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+.hidden { display: none !important; }
+.install-hint {
+  display: none;
+  width: 100%;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-border);
+  color: var(--text);
+  font-size: 0.83rem;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  line-height: 1.45;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.install-hint.visible { display: flex; }
 
 /* Disclaimer strip */
 .disclaimer-strip {

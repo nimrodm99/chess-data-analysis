@@ -779,5 +779,8 @@
     }
     applyLocaleAndTheme();
     loadNextPuzzle();
+    if (window.initPwaInstall) {
+      window.initPwaInstall({ swPath: "../sw.js", getText: (k) => t(k) });
+    }
   })();
 })();

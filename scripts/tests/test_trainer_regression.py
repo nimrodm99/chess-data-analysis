@@ -100,6 +100,26 @@ def test_trainer_i18n_parity_and_explainer_present() -> None:
     assert "promptAllCaughtUp" in i18n_js
 
 
+def test_pwa_install_assets_and_buttons() -> None:
+    for rel in (
+        "manifest.webmanifest",
+        "sw.js",
+        "pwa-install.js",
+        "icons/icon.svg",
+        "icons/icon-192.png",
+        "icons/icon-512.png",
+        "icons/apple-touch-icon.png",
+    ):
+        p = DASH_DIR / rel
+        assert p.exists(), f"Missing PWA asset: {p}"
+        assert p.stat().st_size > 200, f"PWA asset unexpectedly small: {p}"
+
+    for html_path in (ANALYSIS_HTML, TRAIN_HTML):
+        text = html_path.read_text(encoding="utf-8")
+        assert 'id="installAppBtn"' in text, f"Missing installAppBtn in {html_path}"
+        assert 'id="installHint"' in text, f"Missing installHint in {html_path}"
+
+
 def test_supabase_schema_enforces_rls_on_all_tables() -> None:
     assert SUPABASE_SQL.exists(), "Missing supabase/schema.sql"
     sql = SUPABASE_SQL.read_text(encoding="utf-8").lower()
