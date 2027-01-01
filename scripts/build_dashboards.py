@@ -401,6 +401,22 @@ def build_from_databricks() -> dict[str, Any]:
 
             cur.execute(
                 f"""
+                SELECT country_code, api_status
+                FROM (
+                    SELECT
+                        country_code,
+                        api_status,
+                        ROW_NUMBER() OVER (PARTITION BY country_code ORDER BY ingested_at DESC) AS rn
+                    FROM {catalog}.{schema}.stg_chess__country_player_lists
+                    WHERE snapshot_date = '{target_date}'
+                ) AS l
+                WHERE l.rn = 1
+                """
+            )
+            status_by_cc = {str(r[0]).upper(): str(r[1] or "ok").lower() for r in cur.fetchall()}
+
+            cur.execute(
+                f"""
                 SELECT country_code, time_control, api_listed_players, is_country_list_capped,
                        sampled_players_total, rated_players_count, active_90d_count,
                        listed_players_pct_population, listed_players_per_100k_pop,
@@ -461,7 +477,7 @@ def build_from_databricks() -> dict[str, Any]:
                 "population_source": c_info.population_source,
                 "flag_emoji": c_info.flag_emoji,
                 "is_israel": cc == "IL",
-                "api_status": "ok",
+                "api_status": status_by_cc.get(cc, "ok"),
                 "api_listed_players": int(r[2]),
                 "is_capped_10k": bool(r[3]),
                 "sampled_players": int(r[4]),
@@ -532,12 +548,60 @@ def build_from_databricks() -> dict[str, Any]:
         entry[f"{tc}_median"] = float(avg_med or 0.0)
         entry[f"{tc}_gpd"] = float(avg_gpd or 0.0)
 
-    countries_out = [by_cc[c.country_code] for c in load_countries() if c.country_code in by_cc]
+    zero_tc_metric = {
+        "rated_players": 0,
+        "active_90d_players": 0,
+        "mean_rating": 0.0,
+        "median_rating": 0.0,
+        "p25_rating": 0.0,
+        "p75_rating": 0.0,
+        "stddev_rating": 0.0,
+        "max_rating": 0,
+        "games_per_player_per_day": 0.0,
+        "estimated_listed_games_per_day": 0.0,
+    }
+    countries_out: list[dict[str, Any]] = []
+    for c in load_countries():
+        cc = c.country_code
+        if cc in by_cc:
+            countries_out.append(by_cc[cc])
+        else:
+            api_st = status_by_cc.get(cc, "upstream_error_unknown")
+            if api_st == "ok":
+                api_st = "upstream_error_unknown"
+            countries_out.append(
+                {
+                    "country_code": cc,
+                    "iso3_code": c.iso3_code,
+                    "country_name_en": c.country_name_en,
+                    "country_name_he": c.country_name_he,
+                    "region_en": c.region_en,
+                    "region_he": c.region_he,
+                    "population_2024": c.population_2024,
+                    "population_source": c.population_source,
+                    "flag_emoji": c.flag_emoji,
+                    "is_israel": cc == "IL",
+                    "api_status": api_st,
+                    "api_listed_players": 0,
+                    "is_capped_10k": False,
+                    "sampled_players": 0,
+                    "listed_players_pct_population": 0.0,
+                    "listed_players_per_100k_pop": 0.0,
+                    "activity_sampled_players": 0,
+                    "total_games_per_player_per_day": 0.0,
+                    "metrics": {tc: dict(zero_tc_metric) for tc in TIME_CONTROLS},
+                }
+            )
+            for tc in TIME_CONTROLS:
+                distributions[cc].setdefault(tc, [])
+                top_players[cc].setdefault(tc, [])
+
+    live_countries = [c for c in countries_out if c["api_status"] == "ok" and c["sampled_players"] > 0]
     global_summary = {}
     for tc in TIME_CONTROLS:
         latest_t = trends_by_date.get(target_date, {})
         global_summary[tc] = {
-            "rated_players": sum(c["metrics"].get(tc, {}).get("rated_players", 0) for c in countries_out),
+            "rated_players": sum(c["metrics"].get(tc, {}).get("rated_players", 0) for c in live_countries),
             "mean_rating": latest_t.get(f"{tc}_mean", 0.0),
             "median_rating": latest_t.get(f"{tc}_median", 0.0),
             "avg_games_per_player_per_day": latest_t.get(f"{tc}_gpd", 0.0),
@@ -551,16 +615,17 @@ def build_from_databricks() -> dict[str, Any]:
             "api_base_url": "https://api.chess.com/pub/",
             "population_source": "World Bank SP.POP.TOTL / UN WPP 2024",
             "country_count": len(countries_out),
-            "total_sampled_players": sum(c["sampled_players"] for c in countries_out),
+            "live_country_count": len(live_countries),
+            "total_sampled_players": sum(c["sampled_players"] for c in live_countries),
             "avg_sample_size_per_country": round(
-                sum(c["sampled_players"] for c in countries_out) / len(countries_out), 1
+                sum(c["sampled_players"] for c in live_countries) / len(live_countries), 1
             )
-            if countries_out
+            if live_countries
             else 0.0,
             "games_sample_size_avg": round(
-                sum(c["activity_sampled_players"] for c in countries_out) / len(countries_out), 1
+                sum(c["activity_sampled_players"] for c in live_countries) / len(live_countries), 1
             )
-            if countries_out
+            if live_countries
             else 0.0,
             "api_player_list_cap": 10000,
         },
