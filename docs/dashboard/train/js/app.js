@@ -882,4 +882,33 @@
       window.initPwaInstall({ swPath: "../sw.js", getText: (k) => t(k) });
     }
   })();
+
+  // Read-only diagnostic hook used by ../feedback.js for bug reports / ideas
+  window.getTrainerFeedbackContext = function () {
+    const nick = String(
+      (ui.nicknameInput && ui.nicknameInput.value) ||
+      (state && state.username) ||
+      localStorage.getItem("trainer_last_username") ||
+      ""
+    ).trim();
+    const puzzle = currentPuzzle
+      ? {
+          puzzle_key: currentPuzzle.puzzleKey || currentPuzzle.id || null,
+          game_url: currentPuzzle.gameUrl || null,
+          opponent: currentPuzzle.opponent || null,
+          move_number: currentPuzzle.moveNumber || null,
+          severity: currentPuzzle.severity || null,
+          player_color: currentPuzzle.playerColor || null,
+          fen: currentPuzzle.fen || null,
+          played_san: currentPuzzle.playedSan || null,
+          played_uci: currentPuzzle.playedUci || null,
+          best_san: currentPuzzle.bestSan || null,
+          best_uci: currentPuzzle.bestUci || null
+        }
+      : null;
+    return {
+      chess_username: nick || null,
+      puzzle
+    };
+  };
 })();

@@ -27,7 +27,7 @@
       errShort: "Please enter at least 5 characters.",
       errNotReady: "Could not send right now. Please try again in a moment.",
       okSent: "Thank you! Your message was sent privately.",
-      contextNote: "Automatically includes page, language, viewport & active puzzle key (if any)."
+      contextNote: "Automatically includes: nickname, original game link, board FEN & moves (if in a puzzle), browser/device, and date/time."
     },
     he: {
       title: "דיווח על באג או בקשה לשיפור",
@@ -45,7 +45,7 @@
       errShort: "אנא כתוב לפחות 5 תווים.",
       errNotReady: "לא ניתן היה לשלוח כרגע. נסה שוב בעוד רגע.",
       okSent: "תודה! ההודעה שלך נשלחה בהצלחה.",
-      contextNote: "מצורף אוטומטית: עמוד, שפה, גודל מסך ומפתח פאזל פעיל (אם יש)."
+      contextNote: "מצורף אוטומטית: כינוי, לינק למשחק, עמדת לוח (FEN) ומהלך מול פתרון (אם בפאזל), דפדפן/מכשיר ותאריך/שעה."
     }
   };
 
@@ -280,22 +280,93 @@
     return backdrop;
   }
 
+  function detectDeviceAndBrowser() {
+    const ua = navigator.userAgent || "";
+    const isIpad = /iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isTablet = isIpad || /Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua);
+    const isMobile = !isTablet && (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || window.innerWidth <= 640);
+    const deviceType = isTablet ? "Tablet" : (isMobile ? "Mobile" : "Desktop");
+
+    let browser = "Other";
+    if (/Edg\//i.test(ua)) browser = "Edge";
+    else if (/OPR\/|Opera/i.test(ua)) browser = "Opera";
+    else if (navigator.brave && typeof navigator.brave.isBrave === "function") browser = "Brave";
+    else if (/SamsungBrowser/i.test(ua)) browser = "Samsung Internet";
+    else if (/Firefox\/|FxiOS/i.test(ua)) browser = "Firefox";
+    else if (/Chrome\/|CriOS/i.test(ua)) browser = "Chrome";
+    else if (/Safari/i.test(ua)) browser = "Safari";
+
+    let os = "Other";
+    if (/iPhone|iPad|iPod/i.test(ua) || isIpad) os = "iOS";
+    else if (/Android/i.test(ua)) os = "Android";
+    else if (/Windows/i.test(ua)) os = "Windows";
+    else if (/Mac OS X|Macintosh/i.test(ua)) os = "macOS";
+    else if (/Linux/i.test(ua)) os = "Linux";
+
+    return {
+      device_type: deviceType,
+      browser,
+      os,
+      user_agent: ua
+    };
+  }
+
   function collectContext() {
+    const trainerCtx = typeof global.getTrainerFeedbackContext === "function"
+      ? global.getTrainerFeedbackContext()
+      : null;
+
     const nickEl = document.getElementById("nicknameInput");
-    const nick = (nickEl && nickEl.value ? nickEl.value.trim() : "")
-      || (localStorage.getItem("trainer_last_username") || "").trim();
+    const nick = (trainerCtx && trainerCtx.chess_username)
+      || (nickEl && nickEl.value ? nickEl.value.trim() : "")
+      || (localStorage.getItem("trainer_last_username") || "").trim()
+      || null;
+
+    const puz = trainerCtx && trainerCtx.puzzle ? trainerCtx.puzzle : null;
     const metaEl = document.getElementById("puzzleMeta");
-    let puzzleKey = "";
-    if (metaEl && metaEl.textContent) {
+    let puzzleKey = puz ? puz.puzzle_key : null;
+    if (!puzzleKey && metaEl && metaEl.textContent) {
       const match = metaEl.textContent.match(/\bpz_[a-f0-9]{8}\b/i);
       if (match) puzzleKey = match[0];
     }
+
+    const playedMove = puz && (puz.played_san || puz.played_uci)
+      ? `${puz.played_san || "?"} (${puz.played_uci || "?"})`
+      : null;
+    const bestMove = puz && (puz.best_san || puz.best_uci)
+      ? `${puz.best_san || "?"} (${puz.best_uci || "?"})`
+      : null;
+
+    const dev = detectDeviceAndBrowser();
+    const now = new Date();
+    let tz = "";
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch (_err) {
+      tz = "";
+    }
+    const localTime = now.toLocaleString("en-GB", { hour12: false }) + (tz ? ` (${tz})` : "");
+
     return {
-      page_url: window.location.origin + window.location.pathname,
-      lang: getLang(),
+      chess_username: nick,
+      game_url: puz ? puz.game_url : null,
+      puzzle_key: puzzleKey,
+      opponent: puz ? puz.opponent : null,
+      move_number: puz ? puz.move_number : null,
+      severity: puz ? puz.severity : null,
+      player_color: puz ? puz.player_color : null,
+      fen: puz ? puz.fen : null,
+      played_move: playedMove,
+      best_move: bestMove,
+      device_type: dev.device_type,
+      browser: dev.browser,
+      os: dev.os,
       viewport: `${window.innerWidth}x${window.innerHeight}`,
-      chess_username: nick || null,
-      puzzle_key: puzzleKey || null
+      user_agent: dev.user_agent,
+      reported_at_local: localTime,
+      reported_at_iso: now.toISOString(),
+      page_url: window.location.origin + window.location.pathname,
+      lang: getLang()
     };
   }
 
@@ -420,13 +491,18 @@
         const bodyLines = [
           message,
           "",
-          `--- Context ---`,
+          `=== Automatic Diagnostic Details ===`,
           `Type: ${activeKind}`,
-          contact ? `Contact: ${contact}` : `Contact: (none)`,
-          `Page: ${ctx.page_url}`,
-          `Lang: ${ctx.lang} | Viewport: ${ctx.viewport}`,
-          ctx.chess_username ? `Chess.com user: ${ctx.chess_username}` : "",
-          ctx.puzzle_key ? `Puzzle key: ${ctx.puzzle_key}` : ""
+          `Contact: ${contact || "(none)"}`,
+          `Date & Time: ${ctx.reported_at_local} [${ctx.reported_at_iso}]`,
+          `Chess.com User: ${ctx.chess_username || "(none)"}`,
+          `Original Game: ${ctx.game_url || "(none)"}`,
+          ctx.puzzle_key ? `Puzzle: ${ctx.puzzle_key} (Move ${ctx.move_number || "?"}, ${ctx.severity || "?"}, Color: ${ctx.player_color || "?"}, vs ${ctx.opponent || "?"})` : `Puzzle: (none active)`,
+          ctx.fen ? `FEN: ${ctx.fen}` : "",
+          ctx.played_move || ctx.best_move ? `Played vs Best: ${ctx.played_move || "?"}  →  ${ctx.best_move || "?"}` : "",
+          `Device / Browser: ${ctx.device_type} · ${ctx.os} · ${ctx.browser} (${ctx.viewport})`,
+          `Page: ${ctx.page_url} | Lang: ${ctx.lang}`,
+          `User-Agent: ${ctx.user_agent}`
         ].filter(Boolean).join("\n");
 
         const payload = {
