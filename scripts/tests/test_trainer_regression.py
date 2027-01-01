@@ -36,7 +36,7 @@ def test_trainer_landmarks_disclaimer_and_no_password_input() -> None:
         'id="monthsSelect"',
         'id="fetchBtn"',
         'id="demoBtn"',
-        "chessrelax42",
+        "MagnusCarlsen",
         'id="progressPanel"',
         'id="boardContainer"',
         'id="hintBtn"',

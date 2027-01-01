@@ -763,7 +763,7 @@
   ui.nicknameInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") startForNickname(ui.nicknameInput.value);
   });
-  ui.demoBtn.addEventListener("click", () => startForNickname("chessrelax42"));
+  ui.demoBtn.addEventListener("click", () => startForNickname("MagnusCarlsen"));
   ui.scanMoreBtn.addEventListener("click", () => runScanBatch());
   ui.stopBtn.addEventListener("click", () => {
     stopRequested = true;
