@@ -353,7 +353,7 @@
       ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => `
         <tr>
           <td><span dir="ltr">${escapeHtml(h.date)}</span></td>
-          <td><span class="pill ${h.severity === "blunder" ? "bad" : ""}">${h.severity === "blunder" ? t("sevBlunder") : t("sevMistake")}</span></td>
+          <td><span class="pill ${severityPillClass(h.severity)}">${severityLabel(h.severity)}</span></td>
           <td><span dir="ltr">${escapeHtml(h.playedSan)} → ${h.solved ? `<strong>${escapeHtml(h.bestSan)}</strong>` : "?"}</span></td>
           <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
           <td><a href="${escapeHtml(h.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("linkGame")}</a></td>
@@ -369,11 +369,23 @@
     return t("tcRapid");
   }
 
+  function severityLabel(sev) {
+    if (sev === "blunder") return t("sevBlunder");
+    if (sev === "miss") return t("sevMiss");
+    return t("sevMistake");
+  }
+
+  function severityPillClass(sev) {
+    if (sev === "blunder") return "bad";
+    if (sev === "miss") return "warn";
+    return "";
+  }
+
   function renderPuzzleText() {
     if (!currentPuzzle) return;
-    const sevLabel = currentPuzzle.severity === "blunder" ? t("sevBlunder") : t("sevMistake");
+    const sevLabel = severityLabel(currentPuzzle.severity);
     ui.puzzleSeverityPill.textContent = t("pillMove", { sev: sevLabel, num: currentPuzzle.moveNumber });
-    ui.puzzleSeverityPill.className = `pill ${currentPuzzle.severity === "blunder" ? "bad" : ""}`;
+    ui.puzzleSeverityPill.className = `pill ${severityPillClass(currentPuzzle.severity)}`;
     ui.puzzlePrompt.innerHTML = t("promptActive", {
       opp: `<span dir="ltr">${escapeHtml(currentPuzzle.opponent || "?")}</span>`,
       played: `<span dir="ltr">${escapeHtml(currentPuzzle.playedSan)}</span>`,

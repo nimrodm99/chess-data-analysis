@@ -183,7 +183,7 @@
         user_id: uid,
         chess_username: uname,
         puzzle_id: p.id,
-        severity: p.severity,
+        severity: p.severity === "blunder" ? "blunder" : "mistake",
         correct_streak: p.correctStreak || 0,
         wrong_count: p.wrongCount || 0,
         attempts: p.attempts || 0,

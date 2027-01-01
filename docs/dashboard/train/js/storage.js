@@ -294,18 +294,12 @@
     const now = (options && options.now) || Date.now();
     const excludeKeys = new Set((options && options.excludeKeys) || []);
 
-    // Prefer blunders; fall back to mistakes if fewer than 5 blunders exist
-    const blunders = all.filter((p) => p.severity === "blunder");
-    const pool = blunders.length >= 5
-      ? blunders.concat(all.filter((p) => p.severity === "mistake"))
-      : all;
-
     let list;
     if (includeRetired) {
-      list = pool.slice();
+      list = all.slice();
     } else {
       // Strict non-repetition: never re-serve retired, cooldown-locked, or solved-this-session puzzles
-      list = pool.filter((p) => {
+      list = all.filter((p) => {
         const k = p.puzzleKey || p.id;
         if (p.retired) return false;
         if (excludeKeys.has(k)) return false;
@@ -314,9 +308,12 @@
       });
     }
 
+    const sevRank = { blunder: 0, miss: 1, mistake: 2 };
     return list.sort((a, b) => {
       if (Boolean(a.retired) !== Boolean(b.retired)) return a.retired ? 1 : -1;
-      if (a.severity !== b.severity) return a.severity === "blunder" ? -1 : 1;
+      const ra = sevRank[a.severity] !== undefined ? sevRank[a.severity] : 2;
+      const rb = sevRank[b.severity] !== undefined ? sevRank[b.severity] : 2;
+      if (ra !== rb) return ra - rb;
       if ((a.wrongCount || 0) !== (b.wrongCount || 0)) return (b.wrongCount || 0) - (a.wrongCount || 0);
       if ((a.attempts || 0) !== (b.attempts || 0)) return (a.attempts || 0) - (b.attempts || 0);
       return (b.endTime || 0) - (a.endTime || 0);

@@ -40,7 +40,7 @@ create table if not exists public.trainer_puzzles (
     user_id uuid not null references auth.users(id) on delete cascade,
     chess_username text not null,
     puzzle_id text not null,
-    severity text not null check (severity in ('blunder', 'mistake')),
+    severity text not null check (severity in ('blunder', 'miss', 'mistake')),
     correct_streak integer not null default 0,
     wrong_count integer not null default 0,
     attempts integer not null default 0,
@@ -122,3 +122,5 @@ create policy "trainer_feedback_insert_any"
     for insert
     to anon, authenticated
     with check (char_length(trim(message)) >= 5);
+
+grant insert on public.trainer_feedback to anon, authenticated;

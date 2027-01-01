@@ -18,6 +18,8 @@
   const MIN_PLY = 8;
   const MIN_BEST_SECOND_GAP_CP = 120;
   const BLUNDER_DROP_CP = 200;
+  const MISS_BEST_EVAL_CP = 150;
+  const MISS_DROP_CP = 150;
   const MISTAKE_DROP_CP = 100;
   const PRE_MIN_EVAL = -350;
   const PRE_MAX_EVAL = 600;
@@ -53,6 +55,7 @@
     const queue = games.slice(0, batchSize);
     const foundPuzzles = [];
     let blunderCount = 0;
+    let missCount = 0;
     let mistakeCount = 0;
     let blunderFreeCount = 0;
     let scannedGames = 0;
@@ -148,9 +151,14 @@
                 const evalDrop = bestEval - playedEval;
                 const bestIsMate = best.mate !== null;
                 const mateSwing = best.mate !== null && best.mate > 0 && playedEval < 5000;
-                const severity = (evalDrop >= BLUNDER_DROP_CP || mateSwing)
-                  ? "blunder"
-                  : (evalDrop >= MISTAKE_DROP_CP ? "mistake" : null);
+                const isMiss = (hasMateBest || bestEval >= MISS_BEST_EVAL_CP) &&
+                  (evalDrop >= MISS_DROP_CP || mateSwing) &&
+                  playedEval >= -50;
+                const severity = isMiss
+                  ? "miss"
+                  : ((evalDrop >= BLUNDER_DROP_CP || mateSwing)
+                      ? "blunder"
+                      : (evalDrop >= MISTAKE_DROP_CP ? "mistake" : null));
 
                 if (severity) {
                   // Deduplicate repeated tactical motifs inside the same game
@@ -245,6 +253,8 @@
                   if (severity === "blunder") {
                     gameBlunders += 1;
                     blunderCount += 1;
+                  } else if (severity === "miss") {
+                    missCount += 1;
                   } else {
                     mistakeCount += 1;
                   }
@@ -270,14 +280,16 @@
         gamesTotal: queue.length,
         scannedGames,
         blunderCount,
+        missCount,
         mistakeCount,
-        message: `Finished ${gi + 1}/${queue.length} games · Found ${blunderCount} blunders, ${mistakeCount} mistakes`
+        message: `Finished ${gi + 1}/${queue.length} games · Found ${blunderCount} blunders, ${missCount} misses, ${mistakeCount} mistakes`
       });
     }
 
     return {
       scannedGames,
       blunderCount,
+      missCount,
       mistakeCount,
       blunderFreeCount,
       puzzles: foundPuzzles,
