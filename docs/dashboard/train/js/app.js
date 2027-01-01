@@ -351,18 +351,31 @@
     chart.render(state, lang);
   }
 
+  function tcLabel(tc) {
+    if (tc === "blitz") return t("tcBlitz");
+    if (tc === "bullet") return t("tcBullet");
+    return t("tcRapid");
+  }
+
   function renderPuzzleText() {
     if (!currentPuzzle) return;
     const sevLabel = currentPuzzle.severity === "blunder" ? t("sevBlunder") : t("sevMistake");
     ui.puzzleSeverityPill.textContent = t("pillMove", { sev: sevLabel, num: currentPuzzle.moveNumber });
     ui.puzzleSeverityPill.className = `pill ${currentPuzzle.severity === "blunder" ? "bad" : ""}`;
     ui.puzzlePrompt.innerHTML = t("promptActive", {
+      opp: `<span dir="ltr">${escapeHtml(currentPuzzle.opponent || "?")}</span>`,
       played: `<span dir="ltr">${escapeHtml(currentPuzzle.playedSan)}</span>`,
       sev: sevLabel,
       color: currentPuzzle.playerColor === "w" ? t("colorWhite") : t("colorBlack")
     });
+    ui.puzzleMeta.className = "puzzle-meta-row puzzle-opponent-bar visible";
     ui.puzzleMeta.innerHTML =
-      `<span dir="ltr">${escapeHtml(currentPuzzle.date)} · ${escapeHtml(currentPuzzle.timeClass)} · vs ${escapeHtml(currentPuzzle.opponent)} (${currentPuzzle.opponentRating || "?"})</span>` +
+      `<span>${t("gameVsMeta", {
+        opp: `<span dir="ltr">${escapeHtml(currentPuzzle.opponent || "?")}</span>`,
+        oppRating: `<span dir="ltr">${escapeHtml(currentPuzzle.opponentRating || "?")}</span>`,
+        date: `<span dir="ltr">${escapeHtml(currentPuzzle.date)}</span>`,
+        tc: escapeHtml(tcLabel(currentPuzzle.timeClass))
+      })}</span>` +
       `<a href="${escapeHtml(currentPuzzle.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("viewOriginalGame")}</a>`;
   }
 
@@ -372,6 +385,7 @@
       ui.puzzleSeverityPill.textContent = t("pillReady");
       ui.puzzleSeverityPill.className = "pill neutral";
       ui.puzzlePrompt.innerHTML = state.analyzedGameUrls.length > 0 ? t("promptNoneFound") : t("promptEmpty");
+      ui.puzzleMeta.className = "puzzle-meta-row puzzle-opponent-bar";
       ui.puzzleMeta.innerHTML = "";
       setFeedback(t("fbWaiting"), "");
       ui.hintBtn.disabled = true;

@@ -556,6 +556,17 @@ html[dir="rtl"] .brand-text h1 {
 }
 .puzzle-meta-row a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .puzzle-meta-row a:hover { text-decoration: underline; }
+.puzzle-opponent-bar {
+  display: none;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.83rem;
+  color: var(--text-soft);
+}
+.puzzle-opponent-bar.visible { display: flex; }
+.puzzle-opponent-bar strong { color: var(--text); }
 
 /* Stats & Gamification */
 .stats-stack { display: flex; flex-direction: column; gap: 16px; }
