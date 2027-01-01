@@ -244,8 +244,12 @@
     if (isCorrect) {
       p.correctStreak = Number(p.correctStreak || 0) + 1;
       if (!state.solvedPuzzleKeys.includes(pKey)) state.solvedPuzzleKeys.push(pKey);
-      // Archive immediately once solved cleanly; user can still review via "Include archived puzzles"
-      p.retired = true;
+      // Spaced repetition-lite: 12h cooldown after 1st solve; retire permanently after 2nd solve
+      if (p.correctStreak >= 2) {
+        p.retired = true;
+      } else {
+        p.nextReviewAfter = Date.now() + 12 * 60 * 60 * 1000;
+      }
       state.totalSolved = Number(state.totalSolved || 0) + 1;
       state.dailySnapshots[today].solvedToday = Number(state.dailySnapshots[today].solvedToday || 0) + 1;
     } else {

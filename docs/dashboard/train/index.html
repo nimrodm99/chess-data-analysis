@@ -128,7 +128,7 @@
         <div class="card-header">
           <div>
             <div class="card-title" data-i18n="boardTitle">Puzzle Board</div>
-            <div class="card-sub" data-i18n="boardSub">Click or drag pieces · Solved puzzles move to the archive.</div>
+            <div class="card-sub" data-i18n="boardSub">Click or drag pieces · Spaced repetition retires puzzles after 2 correct solves.</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <span class="pill good hidden" id="puzzleSolvedPill"></span>
@@ -162,7 +162,7 @@
           <div class="puzzle-meta-row puzzle-filters-row">
             <label class="chart-toggle">
               <input type="checkbox" id="showRetiredCheck" />
-              <span data-i18n="chkIncludeRetired">Include archived puzzles (already solved)</span>
+              <span data-i18n="chkIncludeRetired">Include retired puzzles (solved 2×)</span>
             </label>
             <div class="filter-group">
               <select id="filterSeverity" class="select filter-select" aria-label="Filter by mistake type">
