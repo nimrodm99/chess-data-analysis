@@ -298,6 +298,31 @@ html[dir="rtl"] .brand-text h1 {
   border-color: #f59e0b;
   background: rgba(245, 158, 11, 0.20);
 }
+.btn.btn-chart-jump {
+  background: var(--good-bg);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: var(--good);
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(52, 211, 153, 0.16);
+}
+.btn.btn-chart-jump svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+.btn.btn-chart-jump:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.24);
+  border-color: var(--good);
+  box-shadow: 0 4px 14px rgba(52, 211, 153, 0.28);
+}
+@keyframes chartCardPulse {
+  0% { border-color: var(--good); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35), var(--shadow); }
+  100% { border-color: var(--border); box-shadow: var(--shadow); }
+}
+.card.chart-highlight {
+  animation: chartCardPulse 1.4s ease-out;
+}
 .hidden { display: none !important; }
 .install-hint {
   display: none;
@@ -799,6 +824,22 @@ footer {
 footer a { color: var(--accent); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
 
+@media (min-width: 1041px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 760px) minmax(440px, 1fr);
+  }
+  .board-wrap {
+    width: min(100%, clamp(560px, calc(100vh - 190px), 720px));
+  }
+  .coord-rank, .coord-file {
+    font-size: 12px;
+  }
+}
+@media (min-width: 1041px) and (max-width: 1260px) {
+  .badges-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1040px) {
   .workspace-grid { grid-template-columns: 1fr; }
   .badges-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

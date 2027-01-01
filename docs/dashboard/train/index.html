@@ -134,6 +134,7 @@
           <div class="puzzle-feedback" id="puzzleFeedback">Waiting for puzzles to load.</div>
 
           <div class="puzzle-actions">
+            <button class="btn sm" id="prevBtn" type="button" disabled data-i18n="btnPrevPuzzle">← Previous</button>
             <button class="btn sm" id="hintBtn" type="button" disabled data-i18n="btnHint">Hint</button>
             <button class="btn sm danger" id="mistakeBtn" type="button" disabled data-i18n="btnShowMistake">Show My Mistake</button>
             <button class="btn sm" id="solutionBtn" type="button" disabled data-i18n="btnShowSolution">Show Solution</button>
@@ -161,6 +162,10 @@
               <div class="card-title" data-i18n="progressTitle">Your Training Progress</div>
               <div class="card-sub" data-i18n="progressSub">Saved locally in Guest Mode; optionally synced across devices with Supabase.</div>
             </div>
+            <button class="btn sm btn-chart-jump" id="jumpToChartBtn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8-1.4-1.4L13 12.2l-4-4L1.6 15.6 3 17z"/></svg>
+              <span data-i18n="btnJumpToChart">Progress Graph ↓</span>
+            </button>
           </div>
 
           <div class="kpi-mini-grid" style="margin-bottom: 12px;">
@@ -217,7 +222,7 @@
     </section>
 
     <!-- Dual Progress Graph (Key Feature) -->
-    <section class="card" style="margin-bottom: 18px;">
+    <section class="card" id="progressChartSection" style="margin-bottom: 18px; scroll-margin-top: 16px;">
       <div class="card-header">
         <div>
           <div class="card-title" data-i18n="dualTitle">Dual Progress Graph: Rating vs. Puzzles Solved</div>

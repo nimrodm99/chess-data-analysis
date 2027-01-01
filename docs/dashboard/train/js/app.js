@@ -31,6 +31,7 @@
     mistakeBtn: document.getElementById("mistakeBtn"),
     solutionBtn: document.getElementById("solutionBtn"),
     resetBtn: document.getElementById("resetBtn"),
+    prevBtn: document.getElementById("prevBtn"),
     nextBtn: document.getElementById("nextBtn"),
     showRetiredCheck: document.getElementById("showRetiredCheck"),
     kpiSolved: document.getElementById("kpiSolved"),
@@ -48,6 +49,8 @@
     togglePuzzlesLine: document.getElementById("togglePuzzlesLine"),
     chartTcSelect: document.getElementById("chartTcSelect"),
     dualChartBox: document.getElementById("dualChartBox"),
+    jumpToChartBtn: document.getElementById("jumpToChartBtn"),
+    progressChartSection: document.getElementById("progressChartSection"),
     historyBody: document.getElementById("historyBody"),
     promoModal: document.getElementById("promoModal"),
     promoRow: document.getElementById("promoRow"),
@@ -71,6 +74,9 @@
   let lastExplainMode = null; // null | "mistake" | "best"
   let hintLevel = 0;
   let sessionDoneKeys = new Set();
+  let sessionAttemptedKeys = new Set();
+  let puzzleNavHistory = [];
+  let puzzleNavIndex = -1;
 
   const engine = new StockfishEngine();
   const cloud = new SupabaseSync();
@@ -406,6 +412,7 @@
       ui.mistakeBtn.disabled = true;
       ui.solutionBtn.disabled = true;
       ui.resetBtn.disabled = true;
+      ui.prevBtn.disabled = puzzleNavIndex <= 0;
       ui.nextBtn.disabled = true;
       board.setInteractive(false);
       board.renderEmpty();
@@ -421,7 +428,8 @@
     board.setPosition(currentPuzzle.fen, currentPuzzle.playerColor, hl);
     board.setInteractive(true);
     currentPuzzleResolved = false;
-    puzzleAttemptClean = true;
+    const pKey = currentPuzzle.puzzleKey || currentPuzzle.id;
+    puzzleAttemptClean = !sessionDoneKeys.has(pKey) && !sessionAttemptedKeys.has(pKey);
     hintLevel = 0;
 
     setFeedback(t("fbMakeMove"), "");
@@ -429,22 +437,62 @@
     ui.mistakeBtn.disabled = false;
     ui.solutionBtn.disabled = false;
     ui.resetBtn.disabled = false;
+    ui.prevBtn.disabled = puzzleNavIndex <= 0;
     ui.nextBtn.disabled = false;
   }
 
+  function loadPrevPuzzle() {
+    if (puzzleNavIndex <= 0) return;
+    for (let i = puzzleNavIndex - 1; i >= 0; i--) {
+      const p = state.puzzles && state.puzzles[puzzleNavHistory[i]];
+      if (p) {
+        puzzleNavIndex = i;
+        currentPuzzle = p;
+        renderCurrentPuzzle();
+        return;
+      }
+    }
+  }
+
   function loadNextPuzzle() {
+    // If user stepped backward in history, step forward along already-visited puzzles first
+    if (puzzleNavIndex >= 0 && puzzleNavIndex < puzzleNavHistory.length - 1) {
+      for (let i = puzzleNavIndex + 1; i < puzzleNavHistory.length; i++) {
+        const p = state.puzzles && state.puzzles[puzzleNavHistory[i]];
+        if (p) {
+          puzzleNavIndex = i;
+          currentPuzzle = p;
+          renderCurrentPuzzle();
+          return;
+        }
+      }
+    }
+
     const queue = TrainerStorage.getPuzzleQueue(state, ui.showRetiredCheck.checked, {
       excludeKeys: Array.from(sessionDoneKeys)
     });
     if (!queue.length) {
       currentPuzzle = null;
+      puzzleNavIndex = puzzleNavHistory.length;
       renderCurrentPuzzle();
       return;
     }
-    let next = queue[0];
-    if (currentPuzzle && queue.length > 1 && next.id === currentPuzzle.id) {
-      next = queue[1];
+
+    const visitedSet = new Set(puzzleNavHistory);
+    let next = queue.find((p) => !visitedSet.has(p.id));
+    if (!next) {
+      const curIdx = currentPuzzle ? queue.findIndex((p) => p.id === currentPuzzle.id) : -1;
+      if (curIdx >= 0 && queue.length > 1) {
+        next = queue[(curIdx + 1) % queue.length];
+      } else {
+        next = queue[0];
+      }
     }
+
+    if (puzzleNavHistory[puzzleNavHistory.length - 1] !== next.id) {
+      puzzleNavHistory.push(next.id);
+    }
+    puzzleNavIndex = puzzleNavHistory.length - 1;
     currentPuzzle = next;
     renderCurrentPuzzle();
   }
@@ -484,6 +532,7 @@
 
     const wasClean = puzzleAttemptClean;
     puzzleAttemptClean = false;
+    sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
 
     if (isCorrect) {
       currentPuzzleResolved = true;
@@ -653,6 +702,9 @@
 
     currentPuzzle = null;
     sessionDoneKeys = new Set();
+    sessionAttemptedKeys = new Set();
+    puzzleNavHistory = [];
+    puzzleNavIndex = -1;
     renderStatsAndGamification();
     loadNextPuzzle();
     showStatus(t("statusLoadingArchives", { user: nickname }), "info");
@@ -751,6 +803,7 @@
   ui.solutionBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     puzzleAttemptClean = false;
+    sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     currentPuzzleResolved = true;
     sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     const g = new Chess(currentPuzzle.fen);
@@ -776,6 +829,7 @@
   ui.resetBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     puzzleAttemptClean = false;
+    sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     currentPuzzleResolved = false;
     hintLevel = 0;
     hideExplanation();
@@ -787,9 +841,12 @@
     setFeedback(t("fbReset"), "");
   });
 
+  ui.prevBtn.addEventListener("click", () => loadPrevPuzzle());
   ui.nextBtn.addEventListener("click", () => loadNextPuzzle());
   ui.showRetiredCheck.addEventListener("change", () => {
     if (ui.showRetiredCheck.checked) sessionDoneKeys.clear();
+    puzzleNavHistory = [];
+    puzzleNavIndex = -1;
     loadNextPuzzle();
   });
 
@@ -805,6 +862,14 @@
     chart.timeClass = e.target.value;
     chart.render(state, lang);
   });
+  if (ui.jumpToChartBtn && ui.progressChartSection) {
+    ui.jumpToChartBtn.addEventListener("click", () => {
+      ui.progressChartSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      ui.progressChartSection.classList.remove("chart-highlight");
+      void ui.progressChartSection.offsetWidth;
+      ui.progressChartSection.classList.add("chart-highlight");
+    });
+  }
 
   ui.accountBtn.addEventListener("click", () => ui.accountModal.classList.add("open"));
   ui.accountCloseBtn.addEventListener("click", () => ui.accountModal.classList.remove("open"));
@@ -848,6 +913,8 @@
       }
       updateAccountUi();
       renderStatsAndGamification();
+      puzzleNavHistory = [];
+      puzzleNavIndex = -1;
       loadNextPuzzle();
     } catch (_err) {
       // Keep localStorage usable even if cloud sync fails temporarily
