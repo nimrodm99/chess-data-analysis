@@ -403,12 +403,13 @@
     const streak = Number(currentPuzzle.correctStreak || 0);
     if (currentPuzzle.retired || streak >= 2) {
       ui.puzzleSolvedPill.textContent = t("pillSolvedRetired");
-      ui.puzzleSolvedPill.classList.remove("hidden");
+      ui.puzzleSolvedPill.className = "pill good";
     } else if (streak === 1) {
       ui.puzzleSolvedPill.textContent = t("pillSolvedOnce");
-      ui.puzzleSolvedPill.classList.remove("hidden");
+      ui.puzzleSolvedPill.className = "pill good";
     } else {
-      ui.puzzleSolvedPill.classList.add("hidden");
+      ui.puzzleSolvedPill.textContent = t("pillSolvedZero");
+      ui.puzzleSolvedPill.className = "pill neutral";
     }
   }
 
@@ -689,6 +690,9 @@
       puzzleAttemptClean = false;
       sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
       currentPuzzleResolved = true;
+      if (!exactMatch && ui.puzzleStepsPill) {
+        ui.puzzleStepsPill.classList.add("hidden");
+      }
       currentBoardFen = testGame.fen();
       board.setPosition(
         currentBoardFen,
