@@ -132,6 +132,35 @@ chess-com-data-analysis/
 
 ---
 
+## Chess Blunder Puzzles (`Train by your mistakes` Tab)
+
+The same GitHub Pages site now ships **two clearly separated top-level tabs**:
+1. **`Train by your mistakes`** ([`docs/dashboard/train/index.html`](docs/dashboard/train/index.html)) — personal interactive puzzle trainer built from each player's own public Chess.com blunders & mistakes.
+2. **`Chess analysis`** ([`docs/dashboard/index.html`](docs/dashboard/index.html)) — the existing 36-country global analysis dashboard (unchanged).
+
+### Trainer Architecture
+```text
+Chess.com Published-Data API (read-only, nickname only, serial + cached)
+  -> Browser Stockfish WASM Web Worker (vendored stockfish.wasm.js + JS fallback)
+  -> Puzzle Generator & Quality Filter (blunder >= 200 cp, mistake >= 100 cp, unique best move >= 120 cp gap)
+  -> Interactive Board (chess.js + original SVG Staunton glyphs, Slate/Sandstone palette)
+  -> Guest Mode (localStorage)  |  Optional Registered Mode (Supabase Postgres + Google Auth + RLS)
+  -> Spaced Repetition (wrong -> re-queue, 2x correct -> retire), Daily Goal, 8 Badges & Dual Elo+Puzzles Graph
+```
+
+- **Why Supabase instead of Databricks?** Databricks Free Edition stays strictly for the batch analytics warehouse (`Chess analysis` tab). Optional registered user sync is OLTP state, so it uses **Supabase** (Postgres + Auth + strict `auth.uid() = user_id` Row-Level Security in [`supabase/schema.sql`](supabase/schema.sql)).
+- **Not affiliated with Chess.com:** Uses public game archives only (never asks for a Chess.com password or login), custom board colors and piece SVGs, and graceful `404` / `429` handling.
+
+### Quick Demo Flow (`chessrelax42`)
+1. Open the **`Train by your mistakes`** tab (`.../dashboard/train/index.html`).
+2. Click **`Try Demo: chessrelax42`** (or type any public Chess.com nickname and choose `1–3` recent months).
+3. Watch the serial archive fetch and live Stockfish WASM progress bar generate blunder/mistake puzzles from real games.
+4. Play moves on the board (**Hint**, **Show My Mistake**, **Show Solution**, **Next Puzzle**), earn badges, and track both **Chess.com Elo (left axis)** and **Cumulative Puzzles Solved (right axis)** on the toggleable Dual Progress Graph *(correlation does not imply causation)*.
+
+![Chess Blunder Puzzles Trainer](docs/images/trainer_desktop.png)
+
+---
+
 ## Setup & Deployment (Zero Cost)
 
 ### 1. Local Setup

@@ -74,9 +74,12 @@ def main() -> int:
         time.sleep(0.3)
 
         base_url = f"http://127.0.0.1:{port}/dashboard/index.html"
+        train_url = f"http://127.0.0.1:{port}/dashboard/train/index.html"
         capture(browser, base_url, IMAGES_DIR / "dashboard_dark_en.png", 1440, 1080)
         capture(browser, base_url, IMAGES_DIR / "dashboard_mobile.png", 390, 844)
         capture(browser, base_url, IMAGES_DIR / "dashboard_landscape.png", 844, 390)
+        capture(browser, train_url, IMAGES_DIR / "trainer_desktop.png", 1440, 1080)
+        capture(browser, train_url, IMAGES_DIR / "trainer_mobile.png", 390, 844)
 
         # Capture a light/Hebrew preview via a tiny wrapper page setting localStorage
         wrapper_html = DOCS_DIR / "dashboard" / "_preview_light_he.html"
