@@ -293,13 +293,21 @@
 
     const now = (options && options.now) || Date.now();
     const excludeKeys = new Set((options && options.excludeKeys) || []);
+    const sevFilter = (options && options.severity) || "all";
+    const tcFilter = (options && options.timeClass) || "all";
+
+    const filteredPool = all.filter((p) => {
+      if (sevFilter !== "all" && p.severity !== sevFilter) return false;
+      if (tcFilter !== "all" && p.timeClass !== tcFilter) return false;
+      return true;
+    });
 
     let list;
     if (includeRetired) {
-      list = all.slice();
+      list = filteredPool.slice();
     } else {
       // Strict non-repetition: never re-serve retired, cooldown-locked, or solved-this-session puzzles
-      list = all.filter((p) => {
+      list = filteredPool.filter((p) => {
         const k = p.puzzleKey || p.id;
         if (p.retired) return false;
         if (excludeKeys.has(k)) return false;

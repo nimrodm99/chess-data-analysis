@@ -667,6 +667,28 @@ html[dir="rtl"] .brand-text h1 {
 }
 .puzzle-meta-row a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .puzzle-meta-row a:hover { text-decoration: underline; }
+.puzzle-filters-row {
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.filter-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.filter-select {
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+}
+tr.history-row-clickable {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+tr.history-row-clickable:hover td {
+  background: var(--surface-hover);
+}
 .puzzle-opponent-bar {
   display: none;
   background: var(--surface-alt);

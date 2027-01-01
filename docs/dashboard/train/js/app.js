@@ -22,6 +22,7 @@
     progressFill: document.getElementById("progressFill"),
     statusBanner: document.getElementById("statusBanner"),
     boardContainer: document.getElementById("boardContainer"),
+    puzzleStepsPill: document.getElementById("puzzleStepsPill"),
     puzzleSeverityPill: document.getElementById("puzzleSeverityPill"),
     puzzlePrompt: document.getElementById("puzzlePrompt"),
     puzzleFeedback: document.getElementById("puzzleFeedback"),
@@ -34,6 +35,8 @@
     prevBtn: document.getElementById("prevBtn"),
     nextBtn: document.getElementById("nextBtn"),
     showRetiredCheck: document.getElementById("showRetiredCheck"),
+    filterSeverity: document.getElementById("filterSeverity"),
+    filterTimeClass: document.getElementById("filterTimeClass"),
     kpiSolved: document.getElementById("kpiSolved"),
     kpiAccuracy: document.getElementById("kpiAccuracy"),
     kpiStreak: document.getElementById("kpiStreak"),
@@ -77,6 +80,12 @@
   let sessionAttemptedKeys = new Set();
   let puzzleNavHistory = [];
   let puzzleNavIndex = -1;
+  let activePvUci = [];
+  let currentPvIndex = 0;
+  let currentBoardFen = "";
+  let totalPlayerSteps = 1;
+  let currentStepNum = 1;
+  let puzzleRenderToken = 0;
 
   const engine = new StockfishEngine();
   const cloud = new SupabaseSync();
@@ -350,14 +359,17 @@
     if (!state.history.length) {
       ui.historyBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
     } else {
-      ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => `
-        <tr>
+      ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => {
+        const hasPuzzle = Boolean(state.puzzles && state.puzzles[h.id]);
+        return `
+        <tr${hasPuzzle ? ` class="history-row-clickable" data-puzzle-id="${escapeHtml(h.id)}"` : ""}>
           <td><span dir="ltr">${escapeHtml(h.date)}</span></td>
           <td><span class="pill ${severityPillClass(h.severity)}">${severityLabel(h.severity)}</span></td>
           <td><span dir="ltr">${escapeHtml(h.playedSan)} → ${h.solved ? `<strong>${escapeHtml(h.bestSan)}</strong>` : "?"}</span></td>
           <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
           <td><a href="${escapeHtml(h.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("linkGame")}</a></td>
-        </tr>`).join("");
+        </tr>`;
+      }).join("");
     }
 
     chart.render(state, lang);
@@ -406,14 +418,58 @@
       `<a href="${escapeHtml(currentPuzzle.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("viewOriginalGame")}</a>`;
   }
 
+  function computeActivePv(puzzle) {
+    if (!puzzle || !puzzle.fen) return [];
+    const rawPv = Array.isArray(puzzle.bestPvUci) && puzzle.bestPvUci.length
+      ? puzzle.bestPvUci.slice(0, 5)
+      : (puzzle.bestUci ? [puzzle.bestUci] : []);
+    const g = new Chess(puzzle.fen);
+    const valid = [];
+    for (const uci of rawPv) {
+      if (!uci || uci.length < 4) break;
+      const mv = g.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || undefined
+      });
+      if (!mv) break;
+      valid.push(uci);
+    }
+    if (!valid.length && puzzle.bestUci) valid.push(puzzle.bestUci);
+    // Puzzle must end on a player move (odd number of plies: 1, 3, or 5)
+    if (valid.length % 2 === 0 && valid.length > 1) {
+      valid.pop();
+    }
+    return valid;
+  }
+
+  function updateStepPill() {
+    if (!ui.puzzleStepsPill) return;
+    if (currentPuzzle && totalPlayerSteps > 1) {
+      ui.puzzleStepsPill.textContent = t("pillStepProgress", { step: currentStepNum, total: totalPlayerSteps });
+      ui.puzzleStepsPill.classList.remove("hidden");
+    } else {
+      ui.puzzleStepsPill.classList.add("hidden");
+    }
+  }
+
   function renderCurrentPuzzle() {
+    puzzleRenderToken += 1;
     hideExplanation();
     if (!currentPuzzle) {
+      activePvUci = [];
+      currentPvIndex = 0;
+      currentBoardFen = "";
+      totalPlayerSteps = 1;
+      currentStepNum = 1;
+      updateStepPill();
       ui.puzzleSeverityPill.textContent = t("pillReady");
       ui.puzzleSeverityPill.className = "pill neutral";
       const totalSavedPuzzles = Object.keys(state.puzzles || {}).length;
+      const hasActiveFilter = (ui.filterSeverity && ui.filterSeverity.value !== "all") ||
+        (ui.filterTimeClass && ui.filterTimeClass.value !== "all");
       if (totalSavedPuzzles > 0) {
-        ui.puzzlePrompt.innerHTML = t("promptAllCaughtUp");
+        ui.puzzlePrompt.innerHTML = hasActiveFilter ? t("promptFilterEmpty") : t("promptAllCaughtUp");
       } else {
         ui.puzzlePrompt.innerHTML = state.analyzedGameUrls.length > 0 ? t("promptNoneFound") : t("promptEmpty");
       }
@@ -433,18 +489,25 @@
 
     renderPuzzleText();
 
+    activePvUci = computeActivePv(currentPuzzle);
+    currentPvIndex = 0;
+    currentBoardFen = currentPuzzle.fen;
+    totalPlayerSteps = Math.max(1, Math.ceil(activePvUci.length / 2));
+    currentStepNum = 1;
+    updateStepPill();
+
     const hl = {};
     if (currentPuzzle.lastMoveFrom) hl[currentPuzzle.lastMoveFrom] = "hl-last";
     if (currentPuzzle.lastMoveTo) hl[currentPuzzle.lastMoveTo] = "hl-last";
 
-    board.setPosition(currentPuzzle.fen, currentPuzzle.playerColor, hl);
+    board.setPosition(currentBoardFen, currentPuzzle.playerColor, hl);
     board.setInteractive(true);
     currentPuzzleResolved = false;
     const pKey = currentPuzzle.puzzleKey || currentPuzzle.id;
     puzzleAttemptClean = !sessionDoneKeys.has(pKey) && !sessionAttemptedKeys.has(pKey);
     hintLevel = 0;
 
-    setFeedback(t("fbMakeMove"), "");
+    setFeedback(totalPlayerSteps > 1 ? t("fbMakeMoveMulti", { total: totalPlayerSteps }) : t("fbMakeMove"), "");
     ui.hintBtn.disabled = false;
     ui.mistakeBtn.disabled = false;
     ui.solutionBtn.disabled = false;
@@ -481,7 +544,9 @@
     }
 
     const queue = TrainerStorage.getPuzzleQueue(state, ui.showRetiredCheck.checked, {
-      excludeKeys: Array.from(sessionDoneKeys)
+      excludeKeys: Array.from(sessionDoneKeys),
+      severity: ui.filterSeverity ? ui.filterSeverity.value : "all",
+      timeClass: ui.filterTimeClass ? ui.filterTimeClass.value : "all"
     });
     if (!queue.length) {
       currentPuzzle = null;
@@ -522,34 +587,84 @@
   async function handleUserMove(fromSq, toSq, promotion) {
     if (!currentPuzzle || currentPuzzleResolved) return;
     const uci = `${fromSq}${toSq}${promotion || ""}`;
-    const testGame = new Chess(currentPuzzle.fen);
+    const posFen = currentBoardFen || currentPuzzle.fen;
+    const testGame = new Chess(posFen);
     const mv = testGame.move({ from: fromSq, to: toSq, promotion: promotion || undefined });
     if (!mv) return;
 
-    let isCorrect = uci === currentPuzzle.bestUci;
+    const expectedUci = activePvUci[currentPvIndex] || currentPuzzle.bestUci;
+    const exactMatch = uci === expectedUci;
+    let isCorrect = exactMatch;
     if (!isCorrect && engine.ready) {
       try {
         setFeedback(t("fbChecking", { san: mv.san }), "");
+        let targetEvalCp = currentPuzzle.bestEvalCp;
+        if (currentPvIndex > 0) {
+          const refLines = await engine.analyzePosition(posFen, { multiPV: 1, depth: 9, movetime: 100 });
+          if (refLines.length) targetEvalCp = refLines[0].evalCp;
+        }
         const lines = await engine.analyzePosition(testGame.fen(), { multiPV: 1, depth: 9, movetime: 110 });
         if (lines.length) {
           const userEval = -lines[0].evalCp;
-          if (currentPuzzle.bestEvalCp - userEval <= EVAL_TOLERANCE_CP) {
+          if (targetEvalCp - userEval <= EVAL_TOLERANCE_CP) {
             isCorrect = true;
           }
         }
       } catch (_err) {
-        // Fall back to exact best move match
+        // Fall back to exact move match
       }
     }
 
-    const wasClean = puzzleAttemptClean;
-    puzzleAttemptClean = false;
-    sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
-
     if (isCorrect) {
+      const hasMoreSteps = exactMatch && (currentPvIndex + 2 < activePvUci.length);
+      if (hasMoreSteps) {
+        const token = puzzleRenderToken;
+        const oppUci = activePvUci[currentPvIndex + 1];
+        const oppGame = new Chess(testGame.fen());
+        const oppMv = oppUci && oppUci.length >= 4
+          ? oppGame.move({
+              from: oppUci.slice(0, 2),
+              to: oppUci.slice(2, 4),
+              promotion: oppUci.slice(4, 5) || undefined
+            })
+          : null;
+
+        if (oppMv) {
+          board.setPosition(
+            testGame.fen(),
+            currentPuzzle.playerColor,
+            { [fromSq]: "hl-best", [toSq]: "hl-best" },
+            [{ from: fromSq, to: toSq, color: "green" }]
+          );
+          board.setInteractive(false);
+          setFeedback(t("fbStepOpponent", { step: currentStepNum, total: totalPlayerSteps }), "correct");
+
+          setTimeout(() => {
+            if (token !== puzzleRenderToken || currentPuzzleResolved) return;
+            currentPvIndex += 2;
+            currentStepNum += 1;
+            currentBoardFen = oppGame.fen();
+            updateStepPill();
+            board.setPosition(
+              currentBoardFen,
+              currentPuzzle.playerColor,
+              { [oppMv.from]: "hl-last", [oppMv.to]: "hl-last" },
+              []
+            );
+            board.setInteractive(true);
+            setFeedback(t("fbStepContinue", { step: currentStepNum, total: totalPlayerSteps }), "");
+          }, 480);
+          return;
+        }
+      }
+
+      const wasClean = puzzleAttemptClean;
+      puzzleAttemptClean = false;
+      sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
       currentPuzzleResolved = true;
+      currentBoardFen = testGame.fen();
       board.setPosition(
-        testGame.fen(),
+        currentBoardFen,
         currentPuzzle.playerColor,
         { [fromSq]: "hl-best", [toSq]: "hl-best" },
         [{ from: fromSq, to: toSq, color: "green" }]
@@ -570,6 +685,9 @@
       }
       renderExplanation("best");
     } else {
+      const wasClean = puzzleAttemptClean;
+      puzzleAttemptClean = false;
+      sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
       if (wasClean) {
         TrainerStorage.recordAttempt(state, currentPuzzle.id, false);
         await maybeSyncCloud();
@@ -785,12 +903,19 @@
   ui.hintBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     hintLevel = 1;
-    board.setHighlights({ [currentPuzzle.bestFrom]: "hl-hint" }, []);
-    setFeedback(t("fbHint1", { sq: currentPuzzle.bestFrom.toUpperCase() }), "");
+    const stepUci = activePvUci[currentPvIndex] || currentPuzzle.bestUci;
+    const fromSq = stepUci.slice(0, 2);
+    board.setHighlights({ [fromSq]: "hl-hint" }, []);
+    setFeedback(t("fbHint1", { sq: fromSq.toUpperCase() }), "");
   });
 
   ui.mistakeBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
+    puzzleRenderToken += 1;
+    currentPvIndex = 0;
+    currentStepNum = 1;
+    currentBoardFen = currentPuzzle.fen;
+    updateStepPill();
     const arrows = [
       { from: currentPuzzle.playedFrom, to: currentPuzzle.playedTo, color: "red" }
     ];
@@ -814,35 +939,46 @@
 
   ui.solutionBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
+    puzzleRenderToken += 1;
     puzzleAttemptClean = false;
     sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     currentPuzzleResolved = true;
     sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
-    const g = new Chess(currentPuzzle.fen);
-    g.move({
-      from: currentPuzzle.bestFrom,
-      to: currentPuzzle.bestTo,
-      promotion: currentPuzzle.bestUci.slice(4, 5) || undefined
+    const stepUci = activePvUci[currentPvIndex] || currentPuzzle.bestUci;
+    const stepFrom = stepUci.slice(0, 2);
+    const stepTo = stepUci.slice(2, 4);
+    const posFen = currentBoardFen || currentPuzzle.fen;
+    const g = new Chess(posFen);
+    const mv = g.move({
+      from: stepFrom,
+      to: stepTo,
+      promotion: stepUci.slice(4, 5) || undefined
     });
+    currentBoardFen = g.fen();
     board.setPosition(
-      g.fen(),
+      currentBoardFen,
       currentPuzzle.playerColor,
       {
-        [currentPuzzle.bestFrom]: "hl-best",
-        [currentPuzzle.bestTo]: "hl-best"
+        [stepFrom]: "hl-best",
+        [stepTo]: "hl-best"
       },
-      [{ from: currentPuzzle.bestFrom, to: currentPuzzle.bestTo, color: "green" }]
+      [{ from: stepFrom, to: stepTo, color: "green" }]
     );
     board.setInteractive(false);
-    setFeedback(t("fbSolutionShown", { best: currentPuzzle.bestSan, played: currentPuzzle.playedSan }), "correct");
+    setFeedback(t("fbSolutionShown", { best: (mv && mv.san) || currentPuzzle.bestSan, played: currentPuzzle.playedSan }), "correct");
     renderExplanation("best");
   });
 
   ui.resetBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
+    puzzleRenderToken += 1;
     puzzleAttemptClean = false;
     sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     currentPuzzleResolved = false;
+    currentPvIndex = 0;
+    currentStepNum = 1;
+    currentBoardFen = currentPuzzle.fen;
+    updateStepPill();
     hintLevel = 0;
     hideExplanation();
     const hl = {};
@@ -860,6 +996,35 @@
     puzzleNavHistory = [];
     puzzleNavIndex = -1;
     loadNextPuzzle();
+  });
+  if (ui.filterSeverity) {
+    ui.filterSeverity.addEventListener("change", () => {
+      puzzleNavHistory = [];
+      puzzleNavIndex = -1;
+      loadNextPuzzle();
+    });
+  }
+  if (ui.filterTimeClass) {
+    ui.filterTimeClass.addEventListener("change", () => {
+      puzzleNavHistory = [];
+      puzzleNavIndex = -1;
+      loadNextPuzzle();
+    });
+  }
+  ui.historyBody.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    const row = e.target.closest("tr[data-puzzle-id]");
+    if (!row) return;
+    const pid = row.getAttribute("data-puzzle-id");
+    const p = state.puzzles && state.puzzles[pid];
+    if (!p) return;
+    if (puzzleNavHistory[puzzleNavHistory.length - 1] !== p.id) {
+      puzzleNavHistory.push(p.id);
+    }
+    puzzleNavIndex = puzzleNavHistory.length - 1;
+    currentPuzzle = p;
+    renderCurrentPuzzle();
+    ui.boardContainer.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   ui.toggleRatingLine.addEventListener("change", (e) => {
