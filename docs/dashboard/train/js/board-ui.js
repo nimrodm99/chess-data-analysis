@@ -29,6 +29,7 @@
       this.selectedSq = null;
       this.legalTargets = [];
       this.highlights = {}; // sq -> className (hl-best, hl-mistake, hl-hint, hl-last)
+      this.arrows = []; // [{ from, to, color: "red"|"orange"|"green" }]
       this.dragSource = null;
       this.renderEmpty();
     }
@@ -45,18 +46,98 @@
       }
     }
 
-    setPosition(fen, orientation, highlights) {
+    setPosition(fen, orientation, highlights, arrows) {
       this.chess = new Chess(fen);
       this.orientation = orientation === "b" ? "b" : "w";
       this.selectedSq = null;
       this.legalTargets = [];
       this.highlights = Object.assign({}, highlights || {});
+      this.arrows = Array.isArray(arrows) ? arrows.slice() : [];
       this.render();
     }
 
-    setHighlights(highlights) {
+    setHighlights(highlights, arrows) {
       this.highlights = Object.assign({}, highlights || {});
+      if (arrows !== undefined) {
+        this.arrows = Array.isArray(arrows) ? arrows.slice() : [];
+      }
       this.render();
+    }
+
+    setArrows(arrows) {
+      this.arrows = Array.isArray(arrows) ? arrows.slice() : [];
+      this.render();
+    }
+
+    _squareCenter(sqName) {
+      if (!sqName || sqName.length < 2) return null;
+      const fi = FILES.indexOf(sqName[0].toLowerCase());
+      const rankNum = parseInt(sqName[1], 10);
+      if (fi < 0 || Number.isNaN(rankNum) || rankNum < 1 || rankNum > 8) return null;
+      const col = this.orientation === "w" ? fi : 7 - fi;
+      const row = this.orientation === "w" ? 8 - rankNum : rankNum - 1;
+      return { x: col * 100 + 50, y: row * 100 + 50 };
+    }
+
+    _buildArrowsSvg() {
+      if (!this.arrows || !this.arrows.length) return null;
+      const palette = {
+        red: "rgba(239, 68, 68, 0.90)",
+        orange: "rgba(245, 158, 11, 0.92)",
+        green: "rgba(16, 185, 129, 0.90)"
+      };
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "board-arrows");
+      svg.setAttribute("viewBox", "0 0 800 800");
+      svg.setAttribute("aria-hidden", "true");
+
+      for (const a of this.arrows) {
+        const p1 = this._squareCenter(a.from);
+        const p2 = this._squareCenter(a.to);
+        if (!p1 || !p2 || (p1.x === p2.x && p1.y === p2.y)) continue;
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 10) continue;
+        const ux = dx / len;
+        const uy = dy / len;
+        const startOffset = 22;
+        const headLen = 34;
+        const headWidth = 22;
+        const shaftWidth = 13;
+
+        const sx = p1.x + ux * startOffset;
+        const sy = p1.y + uy * startOffset;
+        const tipX = p2.x - ux * 6;
+        const tipY = p2.y - uy * 6;
+        const baseX = tipX - ux * headLen;
+        const baseY = tipY - uy * headLen;
+        const px = -uy;
+        const py = ux;
+
+        const fill = palette[a.color] || a.color || palette.orange;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", String(sx.toFixed(1)));
+        line.setAttribute("y1", String(sy.toFixed(1)));
+        line.setAttribute("x2", String((baseX + ux * 4).toFixed(1)));
+        line.setAttribute("y2", String((baseY + uy * 4).toFixed(1)));
+        line.setAttribute("stroke", fill);
+        line.setAttribute("stroke-width", String(shaftWidth));
+        line.setAttribute("stroke-linecap", "round");
+        svg.appendChild(line);
+
+        const head = document.createElementNS(ns, "polygon");
+        const pts = [
+          `${tipX.toFixed(1)},${tipY.toFixed(1)}`,
+          `${(baseX + px * headWidth).toFixed(1)},${(baseY + py * headWidth).toFixed(1)}`,
+          `${(baseX - px * headWidth).toFixed(1)},${(baseY - py * headWidth).toFixed(1)}`
+        ].join(" ");
+        head.setAttribute("points", pts);
+        head.setAttribute("fill", fill);
+        svg.appendChild(head);
+      }
+      return svg;
     }
 
     setInteractive(flag) {
@@ -211,6 +292,9 @@
           boardEl.appendChild(sqEl);
         }
       }
+
+      const arrowsSvg = this._buildArrowsSvg();
+      if (arrowsSvg) boardEl.appendChild(arrowsSvg);
 
       this.container.innerHTML = "";
       this.container.appendChild(boardEl);

@@ -701,16 +701,28 @@
   ui.hintBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     hintLevel = 1;
-    board.setHighlights({ [currentPuzzle.bestFrom]: "hl-hint" });
+    board.setHighlights({ [currentPuzzle.bestFrom]: "hl-hint" }, []);
     setFeedback(t("fbHint1", { sq: currentPuzzle.bestFrom.toUpperCase() }), "");
   });
 
   ui.mistakeBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
-    board.setHighlights({
+    const arrows = [
+      { from: currentPuzzle.playedFrom, to: currentPuzzle.playedTo, color: "red" }
+    ];
+    const hl = {
       [currentPuzzle.playedFrom]: "hl-mistake",
       [currentPuzzle.playedTo]: "hl-mistake"
-    });
+    };
+    // Show the opponent's punishing reply as an orange threat arrow (no spoiler of user's best move)
+    const oppReply = Array.isArray(currentPuzzle.mistakePvUci) ? currentPuzzle.mistakePvUci[0] : "";
+    if (oppReply && oppReply.length >= 4) {
+      const oppFrom = oppReply.slice(0, 2);
+      const oppTo = oppReply.slice(2, 4);
+      arrows.push({ from: oppFrom, to: oppTo, color: "orange" });
+      if (!hl[oppTo]) hl[oppTo] = "hl-hint";
+    }
+    board.setHighlights(hl, arrows);
     setFeedback(t("fbMistakeShown", { played: currentPuzzle.playedSan }), "wrong");
     renderExplanation("mistake");
   });
@@ -725,10 +737,15 @@
       to: currentPuzzle.bestTo,
       promotion: currentPuzzle.bestUci.slice(4, 5) || undefined
     });
-    board.setPosition(g.fen(), currentPuzzle.playerColor, {
-      [currentPuzzle.bestFrom]: "hl-best",
-      [currentPuzzle.bestTo]: "hl-best"
-    });
+    board.setPosition(
+      g.fen(),
+      currentPuzzle.playerColor,
+      {
+        [currentPuzzle.bestFrom]: "hl-best",
+        [currentPuzzle.bestTo]: "hl-best"
+      },
+      [{ from: currentPuzzle.bestFrom, to: currentPuzzle.bestTo, color: "green" }]
+    );
     board.setInteractive(false);
     setFeedback(t("fbSolutionShown", { best: currentPuzzle.bestSan, played: currentPuzzle.playedSan }), "correct");
     renderExplanation("best");
