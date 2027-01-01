@@ -4,6 +4,8 @@
 !.env.example
 profiles.yml
 .user.yml
+google_json_secret/
+client_secret_*.json
 
 # Python virtual environment & caches
 .venv/
