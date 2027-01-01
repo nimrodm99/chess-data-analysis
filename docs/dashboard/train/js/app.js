@@ -577,6 +577,12 @@
   async function maybeSyncCloud() {
     if (cloud.configured && cloud.user && state.username) {
       try {
+        const cloudState = await cloud.loadCloudState(state.username);
+        if (cloudState) {
+          state = TrainerStorage.mergeStates(state, cloudState);
+          TrainerStorage.saveState(state);
+          renderStatsAndGamification();
+        }
         await cloud.pushState(state);
       } catch (_err) {
         // Keep localStorage intact if offline
@@ -1066,7 +1072,8 @@
   // Boot
   let cloudSyncInFlight = false;
 
-  async function syncSignedInAccount() {
+  async function syncSignedInAccount(opts) {
+    const refreshBoard = !opts || opts.refreshBoard !== false;
     if (!cloud.configured || !cloud.user || cloudSyncInFlight) return;
     cloudSyncInFlight = true;
     try {
@@ -1090,9 +1097,11 @@
       }
       updateAccountUi();
       renderStatsAndGamification();
-      puzzleNavHistory = [];
-      puzzleNavIndex = -1;
-      loadNextPuzzle();
+      if (refreshBoard || !currentPuzzle) {
+        puzzleNavHistory = [];
+        puzzleNavIndex = -1;
+        loadNextPuzzle();
+      }
     } catch (_err) {
       // Keep localStorage usable even if cloud sync fails temporarily
     } finally {
@@ -1125,6 +1134,11 @@
     if (cloud.configured && cloud.user) {
       await syncSignedInAccount();
     }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && cloud.configured && cloud.user) {
+        syncSignedInAccount({ refreshBoard: false });
+      }
+    });
   })();
 
   // Read-only diagnostic hook used by ../feedback.js for bug reports / ideas

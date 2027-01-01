@@ -101,6 +101,11 @@ create policy "trainer_badges_own"
     using (auth.uid() = user_id)
     with check (auth.uid() = user_id);
 
+grant select, insert, update, delete on public.trainer_profiles to authenticated;
+grant select, insert, update, delete on public.trainer_puzzles to authenticated;
+grant select, insert, update, delete on public.trainer_daily_snapshots to authenticated;
+grant select, insert, update, delete on public.trainer_badges to authenticated;
+
 -- Optional insert-only table for anonymous bug reports & feature requests.
 -- No SELECT policy is granted so visitors can never read other users' submissions;
 -- only the project owner views them in the Supabase Table Editor.
