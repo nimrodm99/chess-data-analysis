@@ -88,6 +88,10 @@ def test_trainer_i18n_parity_and_explainer_present() -> None:
     explainer_js = (TRAIN_DIR / "js" / "explainer.js").read_text(encoding="utf-8")
     assert "explainMistake" in explainer_js and "explainBest" in explainer_js
     assert "מזלג" in explainer_js and "ללא הגנה" in explainer_js
+    # Mistake explanation must never spoil the solution move
+    mistake_fn = re.search(r"function explainMistake\(.*?\n  function explainBest", explainer_js, flags=re.DOTALL)
+    assert mistake_fn is not None
+    assert "${bestSan}" not in mistake_fn.group(0), "explainMistake must not reveal bestSan!"
 
 
 def test_supabase_schema_enforces_rls_on_all_tables() -> None:

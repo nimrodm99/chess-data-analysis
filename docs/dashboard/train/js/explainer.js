@@ -257,8 +257,8 @@
     }
 
     if (!reasonsHe.length) {
-      reasonsHe.push(`זהו מהלך פסיבי שמחמיץ את ההזדמנות החזקה שהייתה לך (${bestSan}) ומאפשר ליריב להתארגן בהגנה`);
-      reasonsEn.push(`This passive move misses your strongest chance (${bestSan}) and lets your opponent reorganize`);
+      reasonsHe.push("זהו מהלך פסיבי שמחמיץ הזדמנות טקטית או עמדתית חזקה יותר ומאפשר ליריב להתארגן בהגנה");
+      reasonsEn.push("This passive move misses a stronger tactical or positional opportunity and lets your opponent reorganize");
     }
 
     return {

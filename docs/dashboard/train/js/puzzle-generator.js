@@ -214,6 +214,7 @@
                     mistakeReasonEn: mistakeReason.en,
                     bestReasonHe: bestReason.he,
                     bestReasonEn: bestReason.en,
+                    explainerVersion: 2,
                     evalDropCp: Math.round(evalDrop),
                     severity
                   };

@@ -169,10 +169,16 @@
 
   function ensurePuzzleExplanations(puzzle) {
     if (!puzzle || !window.TrainerExplainer) return puzzle;
-    if (puzzle.mistakeReasonHe && puzzle.bestReasonHe && puzzle.mistakeReasonEn && puzzle.bestReasonEn) {
+    if (
+      puzzle.explainerVersion === 2 &&
+      puzzle.mistakeReasonHe &&
+      puzzle.bestReasonHe &&
+      puzzle.mistakeReasonEn &&
+      puzzle.bestReasonEn
+    ) {
       return puzzle;
     }
-    // Backfill focused tactical/positional explanations for older cached puzzles
+    // Recompute explanations (also clears stale spoiler strings from older cached puzzles)
     try {
       const mExp = window.TrainerExplainer.explainMistake({
         fen: puzzle.fen,
@@ -195,6 +201,7 @@
       puzzle.mistakeReasonEn = mExp.en;
       puzzle.bestReasonHe = bExp.he;
       puzzle.bestReasonEn = bExp.en;
+      puzzle.explainerVersion = 2;
     } catch (_err) {
       // Keep fallback safe
     }
@@ -335,7 +342,7 @@
         <tr>
           <td><span dir="ltr">${escapeHtml(h.date)}</span></td>
           <td><span class="pill ${h.severity === "blunder" ? "bad" : ""}">${h.severity === "blunder" ? t("sevBlunder") : t("sevMistake")}</span></td>
-          <td><span dir="ltr">${escapeHtml(h.playedSan)} → <strong>${escapeHtml(h.bestSan)}</strong></span></td>
+          <td><span dir="ltr">${escapeHtml(h.playedSan)} → ${h.solved ? `<strong>${escapeHtml(h.bestSan)}</strong>` : "?"}</span></td>
           <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
           <td><a href="${escapeHtml(h.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("linkGame")}</a></td>
         </tr>`).join("");
@@ -658,16 +665,9 @@
 
   ui.hintBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
-    hintLevel = Math.min(hintLevel + 1, 2);
-    const hl = { [currentPuzzle.bestFrom]: "hl-hint" };
-    if (hintLevel >= 2) hl[currentPuzzle.bestTo] = "hl-hint";
-    board.setHighlights(hl);
-    setFeedback(
-      hintLevel === 1
-        ? t("fbHint1", { sq: currentPuzzle.bestFrom.toUpperCase() })
-        : t("fbHint2", { from: currentPuzzle.bestFrom.toUpperCase(), to: currentPuzzle.bestTo.toUpperCase() }),
-      ""
-    );
+    hintLevel = 1;
+    board.setHighlights({ [currentPuzzle.bestFrom]: "hl-hint" });
+    setFeedback(t("fbHint1", { sq: currentPuzzle.bestFrom.toUpperCase() }), "");
   });
 
   ui.mistakeBtn.addEventListener("click", () => {
