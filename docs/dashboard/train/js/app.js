@@ -30,6 +30,7 @@
     hintBtn: document.getElementById("hintBtn"),
     mistakeBtn: document.getElementById("mistakeBtn"),
     solutionBtn: document.getElementById("solutionBtn"),
+    resetBtn: document.getElementById("resetBtn"),
     nextBtn: document.getElementById("nextBtn"),
     showRetiredCheck: document.getElementById("showRetiredCheck"),
     kpiSolved: document.getElementById("kpiSolved"),
@@ -66,6 +67,7 @@
   let scanning = false;
   let currentPuzzle = null;
   let currentPuzzleResolved = false;
+  let puzzleAttemptClean = true; // true only before any wrong move, Reset, or Show Solution
   let lastExplainMode = null; // null | "mistake" | "best"
   let hintLevel = 0;
   let sessionDoneKeys = new Set();
@@ -403,6 +405,7 @@
       ui.hintBtn.disabled = true;
       ui.mistakeBtn.disabled = true;
       ui.solutionBtn.disabled = true;
+      ui.resetBtn.disabled = true;
       ui.nextBtn.disabled = true;
       board.setInteractive(false);
       board.renderEmpty();
@@ -418,12 +421,14 @@
     board.setPosition(currentPuzzle.fen, currentPuzzle.playerColor, hl);
     board.setInteractive(true);
     currentPuzzleResolved = false;
+    puzzleAttemptClean = true;
     hintLevel = 0;
 
     setFeedback(t("fbMakeMove"), "");
     ui.hintBtn.disabled = false;
     ui.mistakeBtn.disabled = false;
     ui.solutionBtn.disabled = false;
+    ui.resetBtn.disabled = false;
     ui.nextBtn.disabled = false;
   }
 
@@ -477,23 +482,38 @@
       }
     }
 
-    const result = TrainerStorage.recordAttempt(state, currentPuzzle.id, isCorrect);
-    await maybeSyncCloud();
+    const wasClean = puzzleAttemptClean;
+    puzzleAttemptClean = false;
 
     if (isCorrect) {
       currentPuzzleResolved = true;
-      sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
-      board.setPosition(testGame.fen(), currentPuzzle.playerColor, { [fromSq]: "hl-best", [toSq]: "hl-best" });
+      board.setPosition(
+        testGame.fen(),
+        currentPuzzle.playerColor,
+        { [fromSq]: "hl-best", [toSq]: "hl-best" },
+        [{ from: fromSq, to: toSq, color: "green" }]
+      );
       board.setInteractive(false);
-      const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
-      const badgeNote = result && result.newlyEarned.length
-        ? t("fbBadgeNote", { list: result.newlyEarned.map((b) => `${b.icon} ${(badgeDict[b.id] && badgeDict[b.id].name) || b.name}`).join(", ") })
-        : "";
-      const retireNote = result && result.puzzle.retired ? t("fbRetiredNote") : "";
-      setFeedback(t("fbCorrect", { san: mv.san, retire: retireNote, badge: badgeNote }), "correct");
+      if (wasClean) {
+        const result = TrainerStorage.recordAttempt(state, currentPuzzle.id, true);
+        await maybeSyncCloud();
+        sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
+        const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
+        const badgeNote = result && result.newlyEarned.length
+          ? t("fbBadgeNote", { list: result.newlyEarned.map((b) => `${b.icon} ${(badgeDict[b.id] && badgeDict[b.id].name) || b.name}`).join(", ") })
+          : "";
+        const retireNote = result && result.puzzle.retired ? t("fbRetiredNote") : "";
+        setFeedback(t("fbCorrect", { san: mv.san, retire: retireNote, badge: badgeNote }), "correct");
+      } else {
+        setFeedback(t("fbCorrectPractice", { san: mv.san }), "correct");
+      }
       renderExplanation("best");
     } else {
-      board.setHighlights({ [fromSq]: "hl-mistake", [toSq]: "hl-mistake" });
+      if (wasClean) {
+        TrainerStorage.recordAttempt(state, currentPuzzle.id, false);
+        await maybeSyncCloud();
+      }
+      board.setHighlights({ [fromSq]: "hl-mistake", [toSq]: "hl-mistake" }, []);
       setFeedback(t("fbWrong", { san: mv.san }), "wrong");
     }
     renderStatsAndGamification();
@@ -730,6 +750,7 @@
 
   ui.solutionBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
+    puzzleAttemptClean = false;
     currentPuzzleResolved = true;
     sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     const g = new Chess(currentPuzzle.fen);
@@ -750,6 +771,20 @@
     board.setInteractive(false);
     setFeedback(t("fbSolutionShown", { best: currentPuzzle.bestSan, played: currentPuzzle.playedSan }), "correct");
     renderExplanation("best");
+  });
+
+  ui.resetBtn.addEventListener("click", () => {
+    if (!currentPuzzle) return;
+    puzzleAttemptClean = false;
+    currentPuzzleResolved = false;
+    hintLevel = 0;
+    hideExplanation();
+    const hl = {};
+    if (currentPuzzle.lastMoveFrom) hl[currentPuzzle.lastMoveFrom] = "hl-last";
+    if (currentPuzzle.lastMoveTo) hl[currentPuzzle.lastMoveTo] = "hl-last";
+    board.setPosition(currentPuzzle.fen, currentPuzzle.playerColor, hl, []);
+    board.setInteractive(true);
+    setFeedback(t("fbReset"), "");
   });
 
   ui.nextBtn.addEventListener("click", () => loadNextPuzzle());
