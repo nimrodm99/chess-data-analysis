@@ -2,7 +2,7 @@
   "name": "Chess.com Data Analysis & Blunder Puzzles",
   "short_name": "Chess Trainer",
   "description": "Global Chess.com country analytics and personal Stockfish WASM blunder puzzles trainer.",
-  "start_url": "./index.html",
+  "start_url": "./train/index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

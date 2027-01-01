@@ -110,37 +110,55 @@ body {
 
 /* Shared Top Navigation Tabs */
 .site-nav {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
   gap: 8px;
-  flex-wrap: wrap;
   padding: 6px;
   margin-bottom: 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 14px;
   box-shadow: var(--shadow);
 }
 .site-nav-tab {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 18px;
   border-radius: 10px;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   font-weight: 700;
   text-decoration: none;
-  color: var(--muted);
-  border: 1px solid transparent;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.1s;
   white-space: nowrap;
+  cursor: pointer;
 }
-.site-nav-tab svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
-.site-nav-tab:hover { color: var(--text); background: var(--surface-alt); }
+.site-nav-tab svg { width: 18px; height: 18px; fill: currentColor; flex-shrink: 0; }
+.site-nav-tab:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
 .site-nav-tab.active {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+  box-shadow: 0 3px 12px rgba(212, 175, 55, 0.28);
+}
+.site-nav-tab.active:hover {
+  color: var(--accent-ink);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+@media (max-width: 520px) {
+  .site-nav { gap: 6px; padding: 5px; }
+  .site-nav-tab { padding: 10px 8px; font-size: 0.84rem; gap: 6px; }
+  .site-nav-tab svg { width: 16px; height: 16px; }
 }
 
 /* Header */
