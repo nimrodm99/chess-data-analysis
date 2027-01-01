@@ -2,7 +2,7 @@
 
 An end-to-end **daily batch Data Engineering project** analyzing player ratings, Elo distributions, population penetration, activity rates, and top sampled players across **36 countries (35 major chess/population nations + Israel)** using the free public **Chess.com API**, **Databricks Free Edition** (Unity Catalog + Delta Lake), **dbt Core** (`dbt-databricks`), and a zero-login bilingual (**English / עברית**) chess-themed web dashboard.
 
-[![CI](https://github.com/nimrodm99/ChessComDataAnalysis/actions/workflows/ci.yml/badge.svg)](https://github.com/nimrodm99/ChessComDataAnalysis/actions/workflows/ci.yml)
+[![CI](https://github.com/nimrodm99/chess-data-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/nimrodm99/chess-data-analysis/actions/workflows/ci.yml)
 
 ---
 
@@ -152,7 +152,7 @@ Chess.com Published-Data API (read-only, nickname only, serial + cached)
 - **Not affiliated with Chess.com:** Uses public game archives only (never asks for a Chess.com password or login), custom board colors and piece SVGs, and graceful `404` / `429` handling.
 
 ### Quick Demo Flow (`chessrelax42`)
-1. Open the **`Train by your mistakes`** tab (`.../dashboard/train/index.html`).
+1. Open the **`Train by your mistakes`** tab (`https://nimrodm99.github.io/chess-data-analysis/dashboard/train/`).
 2. Click **`Try Demo: chessrelax42`** (or type any public Chess.com nickname and choose `1–3` recent months).
 3. Watch the serial archive fetch and live Stockfish WASM progress bar generate blunder/mistake puzzles from real games.
 4. Play moves on the board (**Hint**, **Show My Mistake**, **Show Solution**, **Next Puzzle**), earn badges, and track both **Chess.com Elo (left axis)** and **Cumulative Puzzles Solved (right axis)** on the toggleable Dual Progress Graph *(correlation does not imply causation)*.
