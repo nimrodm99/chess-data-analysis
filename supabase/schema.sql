@@ -100,3 +100,25 @@ create policy "trainer_badges_own"
     for all
     using (auth.uid() = user_id)
     with check (auth.uid() = user_id);
+
+-- Optional insert-only table for anonymous bug reports & feature requests.
+-- No SELECT policy is granted so visitors can never read other users' submissions;
+-- only the project owner views them in the Supabase Table Editor.
+create table if not exists public.trainer_feedback (
+    id uuid primary key default gen_random_uuid(),
+    kind text not null check (kind in ('bug', 'feature')),
+    message text not null,
+    contact text,
+    page_url text,
+    context jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now()
+);
+
+alter table public.trainer_feedback enable row level security;
+
+drop policy if exists "trainer_feedback_insert_any" on public.trainer_feedback;
+create policy "trainer_feedback_insert_any"
+    on public.trainer_feedback
+    for insert
+    to anon, authenticated
+    with check (char_length(trim(message)) >= 5);

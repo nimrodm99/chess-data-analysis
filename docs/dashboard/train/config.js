@@ -6,5 +6,8 @@
  */
 window.TRAINER_CONFIG = {
   SUPABASE_URL: "https://ojvnwivpgysfyppdlgmw.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_MSqp9ck6rxLYyTUvpmi4_w_nyh61-Ht"
+  SUPABASE_ANON_KEY: "sb_publishable_MSqp9ck6rxLYyTUvpmi4_w_nyh61-Ht",
+  // Public opaque Web3Forms access key for Bug Report / Feature Request emails.
+  // The owner's email address stays private on Web3Forms servers and is never stored in code.
+  FEEDBACK_WEB3FORMS_KEY: ""
 };
