@@ -722,7 +722,8 @@
       arrows.push({ from: oppFrom, to: oppTo, color: "orange" });
       if (!hl[oppTo]) hl[oppTo] = "hl-hint";
     }
-    board.setHighlights(hl, arrows);
+    board.setPosition(currentPuzzle.fen, currentPuzzle.playerColor, hl, arrows);
+    board.setInteractive(!currentPuzzleResolved);
     setFeedback(t("fbMistakeShown", { played: currentPuzzle.playedSan }), "wrong");
     renderExplanation("mistake");
   });
