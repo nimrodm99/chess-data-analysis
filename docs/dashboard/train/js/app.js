@@ -45,6 +45,7 @@
     goalRingFg: document.getElementById("goalRingFg"),
     goalRingText: document.getElementById("goalRingText"),
     goalSub: document.getElementById("goalSub"),
+    dailyGoalSelect: document.getElementById("dailyGoalSelect"),
     queueDuePill: document.getElementById("queueDuePill"),
     queueRetiredPill: document.getElementById("queueRetiredPill"),
     queueBlunderFreePill: document.getElementById("queueBlunderFreePill"),
@@ -141,6 +142,11 @@
 
     ui.themeBtn.textContent = theme === "dark" ? t("themeLight") : t("themeDark");
     ui.langBtn.textContent = t("langSwitch");
+    if (ui.dailyGoalSelect) {
+      Array.from(ui.dailyGoalSelect.options).forEach((opt) => {
+        opt.textContent = t("goalOptionTpl", { n: opt.value });
+      });
+    }
     updateEngineBadge();
     updateAccountUi();
     updateScanMoreVisibility();
@@ -326,6 +332,9 @@
     const todaySnap = state.dailySnapshots[today] || { solvedToday: 0 };
     const solvedToday = Number(todaySnap.solvedToday || 0);
     const goal = Number(state.dailyGoal || 5);
+    if (ui.dailyGoalSelect) {
+      ui.dailyGoalSelect.value = String(goal);
+    }
     const ratio = Math.min(solvedToday / Math.max(goal, 1), 1);
 
     ui.kpiSolved.textContent = String(state.totalSolved || 0);
@@ -765,9 +774,19 @@
   async function ensureEngineReady() {
     if (engine.ready) return;
     engineModeState = "loading";
+    if (ui.dailyGoalSelect) {
+      Array.from(ui.dailyGoalSelect.options).forEach((opt) => {
+        opt.textContent = t("goalOptionTpl", { n: opt.value });
+      });
+    }
     updateEngineBadge();
     const mode = await engine.init();
     engineModeState = mode === "wasm" ? "wasm" : "js-fallback";
+    if (ui.dailyGoalSelect) {
+      Array.from(ui.dailyGoalSelect.options).forEach((opt) => {
+        opt.textContent = t("goalOptionTpl", { n: opt.value });
+      });
+    }
     updateEngineBadge();
   }
 
@@ -1119,6 +1138,15 @@
   }
   if (ui.jumpToHistoryFromBoardBtn && ui.historySection) {
     ui.jumpToHistoryFromBoardBtn.addEventListener("click", () => jumpToSection(ui.historySection));
+  }
+  if (ui.dailyGoalSelect) {
+    ui.dailyGoalSelect.addEventListener("change", async (e) => {
+      const val = Math.min(Math.max(Number(e.target.value) || 5, 1), 50);
+      state.dailyGoal = val;
+      TrainerStorage.saveState(state);
+      renderStatsAndGamification();
+      await maybeSyncCloud();
+    });
   }
 
   ui.accountBtn.addEventListener("click", () => ui.accountModal.classList.add("open"));

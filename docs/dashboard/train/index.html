@@ -239,7 +239,16 @@
               <text id="goalRingText" x="36" y="40" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="800">0/5</text>
             </svg>
             <div class="goal-info">
-              <div class="goal-title" data-i18n="dailyGoalTitle">Daily Goal</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="goal-title" data-i18n="dailyGoalTitle">Daily Goal</div>
+                <select id="dailyGoalSelect" class="select filter-select" aria-label="Daily puzzle goal">
+                  <option value="3">3 / day</option>
+                  <option value="5" selected>5 / day</option>
+                  <option value="10">10 / day</option>
+                  <option value="15">15 / day</option>
+                  <option value="20">20 / day</option>
+                </select>
+              </div>
               <div class="goal-sub" id="goalSub">5 more puzzles to hit today's goal.</div>
             </div>
           </div>
