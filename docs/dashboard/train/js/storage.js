@@ -369,6 +369,7 @@
           correctStreak: Math.max(cp.correctStreak || 0, gp.correctStreak || 0),
           wrongCount: Math.max(cp.wrongCount || 0, gp.wrongCount || 0),
           attempts: Math.max(cp.attempts || 0, gp.attempts || 0),
+          nextReviewAfter: Math.max(Number(cp.nextReviewAfter || 0), Number(gp.nextReviewAfter || 0)),
           retired: Boolean(cp.retired || gp.retired)
         });
       }

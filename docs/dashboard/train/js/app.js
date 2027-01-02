@@ -748,9 +748,11 @@
       board.setInteractive(false);
       if (wasClean) {
         const result = TrainerStorage.recordAttempt(state, currentPuzzle.id, true);
+        sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
+        updateSolvedPill();
+        renderStatsAndGamification();
         await maybeSyncCloud();
         updateSolvedPill();
-        sessionDoneKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
         const badgeDict = (window.TRAINER_I18N[lang] && window.TRAINER_I18N[lang].badges) || window.TRAINER_I18N.en.badges;
         const badgeNote = result && result.newlyEarned.length
           ? t("fbBadgeNote", { list: result.newlyEarned.map((b) => `${b.icon} ${(badgeDict[b.id] && badgeDict[b.id].name) || b.name}`).join(", ") })
