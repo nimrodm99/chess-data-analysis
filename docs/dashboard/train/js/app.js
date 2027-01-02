@@ -58,6 +58,7 @@
     jumpToHistoryBtn: document.getElementById("jumpToHistoryBtn"),
     jumpToHistoryFromBoardBtn: document.getElementById("jumpToHistoryFromBoardBtn"),
     historySection: document.getElementById("historySection"),
+    historyStatusFilter: document.getElementById("historyStatusFilter"),
     historyBody: document.getElementById("historyBody"),
     promoModal: document.getElementById("promoModal"),
     promoRow: document.getElementById("promoRow"),
@@ -374,10 +375,19 @@
       if (uniqueHistory.length >= 25) break;
     }
 
+    const histFilter = ui.historyStatusFilter ? ui.historyStatusFilter.value : "all";
+    const filteredHistory = uniqueHistory.filter((h) => {
+      if (histFilter === "unsolved") return !h.solved;
+      if (histFilter === "solved") return Boolean(h.solved);
+      return true;
+    });
+
     if (!uniqueHistory.length) {
       ui.historyBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
+    } else if (!filteredHistory.length) {
+      ui.historyBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyFilterEmpty"))}</td></tr>`;
     } else {
-      ui.historyBody.innerHTML = uniqueHistory.map((h) => {
+      ui.historyBody.innerHTML = filteredHistory.map((h) => {
         const pObj = state.puzzles && state.puzzles[h.id];
         const hasPuzzle = Boolean(pObj);
         const streak = pObj ? (pObj.retired ? 2 : Math.min(2, Number(pObj.correctStreak || 0))) : (h.solved ? 1 : 0);
@@ -1062,6 +1072,9 @@
       puzzleNavIndex = -1;
       loadNextPuzzle();
     });
+  }
+  if (ui.historyStatusFilter) {
+    ui.historyStatusFilter.addEventListener("change", () => renderStatsAndGamification());
   }
   ui.historyBody.addEventListener("click", (e) => {
     if (e.target.closest("a")) return;
