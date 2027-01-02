@@ -362,10 +362,14 @@
 
     const uniqueHistory = [];
     const seenHistoryIds = new Set();
+    const seenHistorySigs = new Set();
     for (const h of state.history || []) {
+      if (!h) continue;
       const hid = h.id || `${h.date}|${h.playedSan}|${h.gameUrl}`;
-      if (seenHistoryIds.has(hid)) continue;
+      const sig = h.gameUrl ? `${h.gameUrl}|${h.playedSan || ""}|${h.bestSan || ""}` : "";
+      if (seenHistoryIds.has(hid) || (sig && seenHistorySigs.has(sig))) continue;
       seenHistoryIds.add(hid);
+      if (sig) seenHistorySigs.add(sig);
       uniqueHistory.push(h);
       if (uniqueHistory.length >= 25) break;
     }

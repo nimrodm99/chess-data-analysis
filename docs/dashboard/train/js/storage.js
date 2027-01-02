@@ -260,6 +260,12 @@
       p.nextReviewAfter = Date.now() + 15 * 60 * 1000;
     }
 
+    state.history = (state.history || []).filter((h) => {
+      if (!h) return false;
+      if (h.id === pKey) return false;
+      if (h.gameUrl === p.gameUrl && h.playedSan === p.playedSan && h.bestSan === p.bestSan) return false;
+      return true;
+    });
     state.history.unshift({
       id: pKey,
       date: today,
@@ -371,12 +377,16 @@
       };
     }
 
-    // Merge history deduplicated by id+date+solved
+    // Merge history deduplicated by puzzle id or gameUrl+playedSan+bestSan (newest first)
     const histSeen = new Set();
+    const sigSeen = new Set();
     const combinedHist = [...guest.history, ...cloud.history].filter((h) => {
-      const k = `${h.id}|${h.date}|${h.solved}`;
-      if (histSeen.has(k)) return false;
+      if (!h) return false;
+      const k = h.id || `${h.date}|${h.playedSan}|${h.gameUrl}`;
+      const sig = h.gameUrl ? `${h.gameUrl}|${h.playedSan || ""}|${h.bestSan || ""}` : "";
+      if (histSeen.has(k) || (sig && sigSeen.has(sig))) return false;
       histSeen.add(k);
+      if (sig) sigSeen.add(sig);
       return true;
     });
     merged.history = combinedHist.slice(0, 200);
