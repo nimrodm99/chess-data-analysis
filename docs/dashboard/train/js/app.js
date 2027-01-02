@@ -1022,8 +1022,6 @@
   ui.resetBtn.addEventListener("click", () => {
     if (!currentPuzzle) return;
     puzzleRenderToken += 1;
-    puzzleAttemptClean = false;
-    sessionAttemptedKeys.add(currentPuzzle.puzzleKey || currentPuzzle.id);
     currentPuzzleResolved = false;
     currentPvIndex = 0;
     currentStepNum = 1;
