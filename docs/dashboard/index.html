@@ -768,7 +768,14 @@
       unicode-bidi: isolate;
       display: inline-block;
     }
+    .mobile-scroll-hint {
+      display: none;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
     @media (max-width: 720px) {
+      .mobile-scroll-hint { display: block; }
       .container { padding: 12px 10px 30px; width: 100%; max-width: 100vw; overflow-x: hidden; }
       header, .caveat-strip, .controls, .kpi-grid, .card, .selected-country-banner { max-width: 100%; min-width: 0; }
       .caveat-strip { word-break: break-word; }
@@ -1034,6 +1041,7 @@
           <input type="search" id="countrySearch" class="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search country..." />
         </div>
       </div>
+      <div class="mobile-scroll-hint" data-i18n="tableSwipeHint">Swipe sideways for more columns ↔</div>
       <div class="table-wrap">
         <table id="countryTable">
           <thead>
@@ -1153,6 +1161,7 @@
           viewGames: "Games ↗",
           tableTitle: "Country Leaderboard (36 Nations)",
           tableSub: "Click column headers to sort; click any row to inspect Elo distribution and top 20 players.",
+          tableSwipeHint: "Swipe sideways for more columns ↔",
           searchPlaceholder: "Search country...",
           colCountry: "Country",
           colListed: "API Listed",
@@ -1244,6 +1253,7 @@
           viewGames: "משחקים ↗",
           tableTitle: "טבלת דירוג מדינות (36 מדינות)",
           tableSub: "לחצו על כותרת עמודה למיון; לחצו על שורה להצגת התפלגות Elo ו-20 המובילים.",
+          tableSwipeHint: "ניתן לגלול הצידה בטבלה לנתונים נוספים ↔",
           searchPlaceholder: "חיפוש מדינה...",
           colCountry: "מדינה",
           colListed: "רשומים ב-API",
