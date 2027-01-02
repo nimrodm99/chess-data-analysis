@@ -1039,12 +1039,12 @@
           <thead>
             <tr>
               <th class="sortable" data-sort="country_name" data-i18n="colCountry">Country</th>
-              <th class="sortable num" data-sort="api_listed_players" data-i18n="colListed">API Listed</th>
-              <th class="sortable num" data-sort="sampled_players" data-i18n="colSampled">Sampled</th>
               <th class="sortable num" data-sort="mean_rating" data-i18n="colMean">Mean Elo</th>
               <th class="sortable num" data-sort="median_rating" data-i18n="colMedian">Median Elo</th>
-              <th class="sortable num" data-sort="listed_players_pct_population" data-i18n="colPctPop">% of Pop</th>
               <th class="sortable num" data-sort="games_per_player_per_day" data-i18n="colGpd">Games/Day</th>
+              <th class="sortable num" data-sort="api_listed_players" data-i18n="colListed">API Listed</th>
+              <th class="sortable num" data-sort="sampled_players" data-i18n="colSampled">Sampled</th>
+              <th class="sortable num" data-sort="listed_players_pct_population" data-i18n="colPctPop">% of Pop</th>
             </tr>
           </thead>
           <tbody id="countryTableBody"></tbody>
@@ -1742,10 +1742,10 @@
               <tr class="offline-row">
                 <td><span class="country-cell"><span>${c.flag_emoji}</span><span>${cName(c)}</span><span class="err-badge">${errCode}</span></span></td>
                 <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
                 <td class="num">0</td>
-                <td class="num">—</td>
-                <td class="num">—</td>
-                <td class="num">—</td>
                 <td class="num">—</td>
               </tr>`;
           }
@@ -1756,12 +1756,12 @@
           return `
             <tr class="clickable ${sel}" data-cc="${c.country_code}">
               <td><span class="country-cell"><span>${c.flag_emoji}</span><span>${cName(c)}</span>${il}</span></td>
-              <td class="num">${fmtNum(c.api_listed_players)}${cap}</td>
-              <td class="num">${fmtNum(c.sampled_players)}</td>
               <td class="num"><strong>${fmtNum(m.mean_rating, 1)}</strong></td>
               <td class="num">${fmtNum(m.median_rating, 1)}</td>
-              <td class="num">${fmtPctPop(c.listed_players_pct_population, c.is_capped_10k)}</td>
               <td class="num">${fmtNum(m.games_per_player_per_day, 2)}</td>
+              <td class="num">${fmtNum(c.api_listed_players)}${cap}</td>
+              <td class="num">${fmtNum(c.sampled_players)}</td>
+              <td class="num">${fmtPctPop(c.listed_players_pct_population, c.is_capped_10k)}</td>
             </tr>`;
         }).join("");
 
