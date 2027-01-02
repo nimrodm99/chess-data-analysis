@@ -359,10 +359,20 @@
         </div>`;
     }).join("");
 
-    if (!state.history.length) {
+    const uniqueHistory = [];
+    const seenHistoryIds = new Set();
+    for (const h of state.history || []) {
+      const hid = h.id || `${h.date}|${h.playedSan}|${h.gameUrl}`;
+      if (seenHistoryIds.has(hid)) continue;
+      seenHistoryIds.add(hid);
+      uniqueHistory.push(h);
+      if (uniqueHistory.length >= 25) break;
+    }
+
+    if (!uniqueHistory.length) {
       ui.historyBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
     } else {
-      ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => {
+      ui.historyBody.innerHTML = uniqueHistory.map((h) => {
         const pObj = state.puzzles && state.puzzles[h.id];
         const hasPuzzle = Boolean(pObj);
         const streak = pObj ? (pObj.retired ? 2 : Math.min(2, Number(pObj.correctStreak || 0))) : (h.solved ? 1 : 0);
