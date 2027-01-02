@@ -55,6 +55,8 @@
     dualChartBox: document.getElementById("dualChartBox"),
     jumpToChartBtn: document.getElementById("jumpToChartBtn"),
     progressChartSection: document.getElementById("progressChartSection"),
+    jumpToHistoryBtn: document.getElementById("jumpToHistoryBtn"),
+    historySection: document.getElementById("historySection"),
     historyBody: document.getElementById("historyBody"),
     promoModal: document.getElementById("promoModal"),
     promoRow: document.getElementById("promoRow"),
@@ -358,16 +360,20 @@
     }).join("");
 
     if (!state.history.length) {
-      ui.historyBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
+      ui.historyBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px">${escapeHtml(t("historyEmpty"))}</td></tr>`;
     } else {
       ui.historyBody.innerHTML = state.history.slice(0, 25).map((h) => {
-        const hasPuzzle = Boolean(state.puzzles && state.puzzles[h.id]);
+        const pObj = state.puzzles && state.puzzles[h.id];
+        const hasPuzzle = Boolean(pObj);
+        const streak = pObj ? (pObj.retired ? 2 : Math.min(2, Number(pObj.correctStreak || 0))) : (h.solved ? 1 : 0);
+        const masteryClass = streak >= 2 ? "good" : (streak === 1 ? "warn" : "neutral");
         return `
         <tr${hasPuzzle ? ` class="history-row-clickable" data-puzzle-id="${escapeHtml(h.id)}"` : ""}>
           <td><span dir="ltr">${escapeHtml(h.date)}</span></td>
+          <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
+          <td><span class="pill ${masteryClass}" dir="ltr">${streak}/2</span></td>
           <td><span class="pill ${severityPillClass(h.severity)}">${severityLabel(h.severity)}</span></td>
           <td><span dir="ltr">${escapeHtml(h.playedSan)} → ${h.solved ? `<strong>${escapeHtml(h.bestSan)}</strong>` : "?"}</span></td>
-          <td><span class="pill ${h.solved ? "good" : "bad"}">${h.solved ? t("resSolved") : t("resRetry")}</span></td>
           <td><a href="${escapeHtml(h.gameUrl)}" target="_blank" rel="noopener noreferrer">${t("linkGame")}</a></td>
         </tr>`;
       }).join("");
@@ -1078,6 +1084,14 @@
       ui.progressChartSection.classList.remove("chart-highlight");
       void ui.progressChartSection.offsetWidth;
       ui.progressChartSection.classList.add("chart-highlight");
+    });
+  }
+  if (ui.jumpToHistoryBtn && ui.historySection) {
+    ui.jumpToHistoryBtn.addEventListener("click", () => {
+      ui.historySection.scrollIntoView({ behavior: "smooth", block: "start" });
+      ui.historySection.classList.remove("chart-highlight");
+      void ui.historySection.offsetWidth;
+      ui.historySection.classList.add("chart-highlight");
     });
   }
 

@@ -190,10 +190,15 @@
               <div class="card-title" data-i18n="progressTitle">Your Training Progress</div>
               <div class="card-sub" data-i18n="progressSub">Saved locally in Guest Mode; optionally synced across devices with Supabase.</div>
             </div>
-            <button class="btn sm btn-chart-jump" id="jumpToChartBtn" type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8-1.4-1.4L13 12.2l-4-4L1.6 15.6 3 17z"/></svg>
-              <span data-i18n="btnJumpToChart">Progress Graph ↓</span>
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn sm btn-chart-jump" id="jumpToChartBtn" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8-1.4-1.4L13 12.2l-4-4L1.6 15.6 3 17z"/></svg>
+                <span data-i18n="btnJumpToChart">Progress Graph ↓</span>
+              </button>
+              <button class="btn sm btn-chart-jump" id="jumpToHistoryBtn" type="button">
+                <span data-i18n="btnJumpToHistory">Puzzle History ↓</span>
+              </button>
+            </div>
           </div>
 
           <div class="kpi-mini-grid" style="margin-bottom: 12px;">
@@ -280,21 +285,23 @@
     </section>
 
     <!-- Recent Puzzle Attempt History -->
-    <section class="card">
+    <section class="card" id="historySection" style="scroll-margin-top: 16px;">
       <div class="card-header">
         <div>
           <div class="card-title" data-i18n="historyTitle">Recent Puzzle History</div>
           <div class="card-sub" data-i18n="historySub">Your latest 25 puzzle attempts across your own games.</div>
         </div>
       </div>
+      <div class="mobile-scroll-hint" data-i18n="historySwipeHint">Swipe sideways for more columns ↔</div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th data-i18n="colDate">Date</th>
+              <th data-i18n="colResult">Result</th>
+              <th data-i18n="colMastery">Solved</th>
               <th data-i18n="colType">Type</th>
               <th data-i18n="colPlayedBest">Played → Best</th>
-              <th data-i18n="colResult">Result</th>
               <th data-i18n="colGame">Original Game</th>
             </tr>
           </thead>
