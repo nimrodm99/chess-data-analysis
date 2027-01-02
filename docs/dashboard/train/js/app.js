@@ -56,6 +56,7 @@
     jumpToChartBtn: document.getElementById("jumpToChartBtn"),
     progressChartSection: document.getElementById("progressChartSection"),
     jumpToHistoryBtn: document.getElementById("jumpToHistoryBtn"),
+    jumpToHistoryFromBoardBtn: document.getElementById("jumpToHistoryFromBoardBtn"),
     historySection: document.getElementById("historySection"),
     historyBody: document.getElementById("historyBody"),
     promoModal: document.getElementById("promoModal"),
@@ -1088,21 +1089,21 @@
     chart.timeClass = e.target.value;
     chart.render(state, lang);
   });
+  function jumpToSection(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("chart-highlight");
+    void el.offsetWidth;
+    el.classList.add("chart-highlight");
+  }
   if (ui.jumpToChartBtn && ui.progressChartSection) {
-    ui.jumpToChartBtn.addEventListener("click", () => {
-      ui.progressChartSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      ui.progressChartSection.classList.remove("chart-highlight");
-      void ui.progressChartSection.offsetWidth;
-      ui.progressChartSection.classList.add("chart-highlight");
-    });
+    ui.jumpToChartBtn.addEventListener("click", () => jumpToSection(ui.progressChartSection));
   }
   if (ui.jumpToHistoryBtn && ui.historySection) {
-    ui.jumpToHistoryBtn.addEventListener("click", () => {
-      ui.historySection.scrollIntoView({ behavior: "smooth", block: "start" });
-      ui.historySection.classList.remove("chart-highlight");
-      void ui.historySection.offsetWidth;
-      ui.historySection.classList.add("chart-highlight");
-    });
+    ui.jumpToHistoryBtn.addEventListener("click", () => jumpToSection(ui.historySection));
+  }
+  if (ui.jumpToHistoryFromBoardBtn && ui.historySection) {
+    ui.jumpToHistoryFromBoardBtn.addEventListener("click", () => jumpToSection(ui.historySection));
   }
 
   ui.accountBtn.addEventListener("click", () => ui.accountModal.classList.add("open"));
