@@ -384,10 +384,15 @@
       if (uniqueHistory.length >= 25) break;
     }
 
+    const getRowStreak = (h) => {
+      const pObj = state.puzzles && state.puzzles[h.id];
+      return pObj ? (pObj.retired ? 2 : Math.min(2, Number(pObj.correctStreak || 0))) : (h.solved ? 1 : 0);
+    };
     const histFilter = ui.historyStatusFilter ? ui.historyStatusFilter.value : "all";
     const filteredHistory = uniqueHistory.filter((h) => {
-      if (histFilter === "unsolved") return !h.solved;
-      if (histFilter === "solved") return Boolean(h.solved);
+      if (histFilter === "0") return getRowStreak(h) === 0;
+      if (histFilter === "1") return getRowStreak(h) === 1;
+      if (histFilter === "2") return getRowStreak(h) >= 2;
       return true;
     });
 
@@ -399,7 +404,7 @@
       ui.historyBody.innerHTML = filteredHistory.map((h) => {
         const pObj = state.puzzles && state.puzzles[h.id];
         const hasPuzzle = Boolean(pObj);
-        const streak = pObj ? (pObj.retired ? 2 : Math.min(2, Number(pObj.correctStreak || 0))) : (h.solved ? 1 : 0);
+        const streak = getRowStreak(h);
         const masteryClass = streak >= 2 ? "good" : (streak === 1 ? "warn" : "neutral");
         return `
         <tr${hasPuzzle ? ` class="history-row-clickable" data-puzzle-id="${escapeHtml(h.id)}"` : ""}>
