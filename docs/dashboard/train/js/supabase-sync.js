@@ -111,6 +111,7 @@
         state.longestStreak = Number(profRes.data.longest_streak || 0);
         state.blunderFreeGames = Number(profRes.data.blunder_free_games || 0);
         state.dailyGoal = Number(profRes.data.daily_goal || 5);
+        state.dailyGoalUpdatedAt = profRes.data.updated_at ? (Date.parse(profRes.data.updated_at) || 0) : 0;
         state.lastSeenEndTime = Number(profRes.data.last_seen_end_time || 0);
         state.analyzedGameUrls = Array.isArray(profRes.data.analyzed_game_urls)
           ? profRes.data.analyzed_game_urls

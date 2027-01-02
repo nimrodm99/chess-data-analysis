@@ -1148,6 +1148,7 @@
     ui.dailyGoalSelect.addEventListener("change", async (e) => {
       const val = Math.min(Math.max(Number(e.target.value) || 5, 1), 50);
       state.dailyGoal = val;
+      state.dailyGoalUpdatedAt = Date.now();
       TrainerStorage.saveState(state);
       renderStatsAndGamification();
       await maybeSyncCloud();

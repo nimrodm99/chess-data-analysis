@@ -47,6 +47,7 @@
       totalSolved: 0,
       totalAttempts: 0,
       dailyGoal: 5,
+      dailyGoalUpdatedAt: 0,
       currentStreak: 0,
       longestStreak: 0,
       badges: []
@@ -343,7 +344,16 @@
     merged.analyzedGameUrls = Array.from(new Set([...cloud.analyzedGameUrls, ...guest.analyzedGameUrls]));
     merged.blunderFreeGameUrls = Array.from(new Set([...cloud.blunderFreeGameUrls, ...guest.blunderFreeGameUrls]));
     merged.blunderFreeGames = Math.max(guest.blunderFreeGames, cloud.blunderFreeGames, merged.blunderFreeGameUrls.length);
-    merged.dailyGoal = guest.dailyGoal || cloud.dailyGoal || 5;
+    const gTs = Number(guest.dailyGoalUpdatedAt || 0);
+    const cTs = Number(cloud.dailyGoalUpdatedAt || 0);
+    merged.dailyGoalUpdatedAt = Math.max(gTs, cTs);
+    if (cTs > gTs && cloud.dailyGoal) {
+      merged.dailyGoal = cloud.dailyGoal;
+    } else if (gTs > cTs && guest.dailyGoal) {
+      merged.dailyGoal = guest.dailyGoal;
+    } else {
+      merged.dailyGoal = guest.dailyGoal || cloud.dailyGoal || 5;
+    }
     merged.totalSolved = Math.max(guest.totalSolved, cloud.totalSolved);
     merged.totalAttempts = Math.max(guest.totalAttempts, cloud.totalAttempts);
 
